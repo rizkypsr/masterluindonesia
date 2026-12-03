@@ -40,6 +40,11 @@ npm run check
 Upload the **contents** of `build/` (including `.htaccess`) to `public_html`. `VITE_*` values are
 baked in at build time.
 
+GitHub Actions (`.github/workflows/deploy.yml`) does this on every push to `v2`, on demand
+(Run workflow) and nightly: `npm ci`, `npm run build`, then `rsync` of `build/` over SSH. It needs
+the secrets `SSH_HOST`, `SSH_PORT`, `SSH_USER`, `SSH_PRIVATE_KEY` and `DEPLOY_PATH` (see the file).
+The nightly run only fires when the workflow is on the repository's default branch.
+
 ## Status
 
 | Area | State |

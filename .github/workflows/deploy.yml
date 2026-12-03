@@ -1,0 +1,64 @@
+# Build the static site and upload build/ to the shared hosting over SSH (rsync).
+#
+# Repository secrets (Settings → Secrets and variables → Actions):
+#   SSH_HOST         e.g. 153.92.9.247
+#   SSH_PORT         e.g. 65002
+#   SSH_USER         e.g. u523023642
+#   SSH_PRIVATE_KEY  private key whose public half is in the hosting's authorized SSH keys
+#   DEPLOY_PATH      target folder, e.g. domains/masterluindonesia.com/public_html
+#
+# The build prerenders /audio and every Audio 2 episode with a transcript from the production API,
+# so new transcripts reach the static HTML and the sitemap only after a run: the nightly schedule
+# takes care of that (schedules only run from the repository's default branch).
+name: Deploy
+
+on:
+  push:
+    branches: [v2]
+  workflow_dispatch:
+  schedule:
+    - cron: '0 19 * * *' # 02:00 WIB
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" >> ~/.ssh/known_hosts
+
+      # No --delete: files the build no longer makes stay on the server, and nothing else in the
+      # folder is touched. The new index.html / _app files overwrite the old ones.
+      - name: Upload build/
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          rsync -az --stats \
+            -e "ssh -i ~/.ssh/deploy_key -p $SSH_PORT" \
+            build/ "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/"
