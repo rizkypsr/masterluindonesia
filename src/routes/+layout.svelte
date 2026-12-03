@@ -3,13 +3,14 @@
 	import { page } from '$app/state';
 	import BottomNav from '#lib/components/BottomNav.svelte';
 	import Toaster from '#lib/components/Toaster.svelte';
+	import BookmarkModal from '#lib/components/BookmarkModal.svelte';
 	import { ui } from '#lib/stores/ui.svelte.js';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 
 	// Top-level tabs show the bottom nav; the Audio player takes its place while open.
-	const mainPages = ['/', '/audio', '/books', '/lainnya'];
+	const mainPages = ['/', '/audio', '/video', '/books', '/lainnya'];
 	const path = $derived(page.url.pathname.replace(/\/+$/, '') || '/');
 	const showBottomNav = $derived(!ui.hideBottomNav && mainPages.includes(path));
 </script>
@@ -20,8 +21,9 @@
 			{@render children()}
 		</main>
 		{#if showBottomNav}
-			<div class="shrink-0"><BottomNav /></div>
+			<div class="relative z-20 shrink-0"><BottomNav /></div>
 		{/if}
 	</div>
 </div>
+<BookmarkModal />
 <Toaster />

@@ -2,11 +2,13 @@
 	import Seo from '#lib/components/Seo.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import IconMusic from '~icons/mdi/music-note';
+	import IconVideo from '~icons/mdi/youtube';
 	import IconBook from '~icons/mdi/book-open-page-variant';
 	import IconBookmark from '~icons/mdi/bookmark-multiple';
 
 	const menus = [
 		{ href: '/audio', label: 'Audio', desc: 'Per timeline dan per kategori, dengan transkrip', icon: IconMusic, ready: true },
+		{ href: '/video', label: 'Video', desc: 'Ceramah dan seminar Dharma, dengan subtitle', icon: IconVideo, ready: true },
 		{ href: '/books', label: 'Buku', desc: 'Segera hadir', icon: IconBook, ready: false },
 		{ href: '/public-bookmarks', label: 'Bookmark Publik', desc: 'Segera hadir', icon: IconBookmark, ready: false }
 	];

@@ -63,3 +63,17 @@ input[type='range'].player-range::-webkit-slider-thumb {
 	border-radius: 50%;
 	cursor: pointer;
 }
+
+/* Same contrast retune as the Nuxt app (masterlu/app/assets/css/main.css): the brand tokens are
+   too light as text on white, so light mode gets darker text values; backgrounds and dark mode keep
+   the brand colors. */
+:where(html:not(.dark)) :is(.text-secondary, .hover\:text-secondary:hover) {
+	color: #4b5563;
+}
+:where(html:not(.dark)) :is(.text-primary, .hover\:text-primary:hover) {
+	color: #9a7400;
+}
+:where(html:not(.dark)) .group:hover .group-hover\:text-primary,
+:where(html:not(.dark)) .group:active .group-active\:text-primary {
+	color: #9a7400;
+}

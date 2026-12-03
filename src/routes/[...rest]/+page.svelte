@@ -7,6 +7,7 @@
 	const titles: Record<string, string> = {
 		'article-history': 'Riwayat Artikel',
 		bookmark: 'Bookmark',
+		chatbot: 'Chatbot',
 		'ai-voice-guide': 'Panduan Suara AI',
 		saldo: 'Saldo Deposit',
 		'chat-faq-manager': 'Chat FAQ',

@@ -52,6 +52,7 @@ The nightly run only fires when the workflow is on the repository's default bran
 | Shell (max-w-md, bottom nav, light/dark/system theme, toasts) | done |
 | Audio 2 list (`/audio`) and detail (`/audio2/[id]`) | done |
 | Audio 2 scoped search (category / year / episode) | via Node `POST /api/search` (not ported to Rust), simplified result card |
+| Video (`/video`, `/video/[root]/[sub]`, `/video/play/[id]`, `/video/play/sub/[id]`) | old Nuxt design on the Rust video API; client-only. `play/[id]` takes a group id like Nuxt (`/api/video/by-group/{id}`), `play/sub/[id]` a video id. Chapter video lists (`/video/{book,topic2,topic3}-chapter/[id]`), video bookmarks (star + sheet) and watch history done. Not ported: video search |
 | Books, public bookmarks | placeholder pages |
 | Google sign-in (legacy `/auth/logingoogle`) | not started; token store + Bearer header ready |
 | Bookmark star in player, "Informasi Audio", find-in-page | left out (user bookmarks not ported) |
