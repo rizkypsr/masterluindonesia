@@ -1,0 +1,27 @@
+<script lang="ts">
+	import '../app.css';
+	import { page } from '$app/state';
+	import BottomNav from '#lib/components/BottomNav.svelte';
+	import Toaster from '#lib/components/Toaster.svelte';
+	import { ui } from '#lib/stores/ui.svelte.js';
+	import type { LayoutProps } from './$types';
+
+	let { children }: LayoutProps = $props();
+
+	// Top-level tabs show the bottom nav; the Audio player takes its place while open.
+	const mainPages = ['/', '/audio', '/books', '/lainnya'];
+	const path = $derived(page.url.pathname.replace(/\/+$/, '') || '/');
+	const showBottomNav = $derived(!ui.hideBottomNav && mainPages.includes(path));
+</script>
+
+<div class="h-dvh overflow-hidden bg-gray-100 dark:bg-gray-950">
+	<div class="mx-auto flex h-full max-w-md flex-col overflow-hidden bg-white dark:bg-gray-900">
+		<main class="min-h-0 flex-1 overflow-hidden">
+			{@render children()}
+		</main>
+		{#if showBottomNav}
+			<div class="shrink-0"><BottomNav /></div>
+		{/if}
+	</div>
+</div>
+<Toaster />

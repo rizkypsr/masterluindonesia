@@ -1,0 +1,65 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+	--color-primary: #ffca03;
+	--color-secondary: #dfca9b;
+	--color-gold: #c09637;
+	--color-gold-ink: #8a6a1f;
+	--font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+html,
+body {
+	background: var(--color-gray-100);
+}
+html.dark,
+html.dark body {
+	background: var(--color-gray-950);
+	color-scheme: dark;
+}
+
+/* iOS Safari zooms into inputs under 16px. */
+@media (max-width: 767px) {
+	input:not([type='checkbox']):not([type='radio']):not([type='range']),
+	textarea,
+	select {
+		font-size: 16px !important;
+	}
+}
+
+.scrollbar-hide {
+	-ms-overflow-style: none;
+	scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+	display: none;
+}
+
+.pb-safe {
+	padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Transcript HTML from the CMS */
+.audio2-content p {
+	margin: 0 0 0.6em;
+	line-height: 1.6;
+}
+.audio2-content p:last-child {
+	margin-bottom: 0;
+}
+/* CMS speaker labels / highlights use bright backgrounds: keep their text dark in dark mode. */
+.dark .audio2-content span[style*='background-color'],
+.dark .audio2-content mark {
+	color: #000 !important;
+}
+
+input[type='range'].player-range::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	width: 12px;
+	height: 12px;
+	background: var(--color-primary);
+	border-radius: 50%;
+	cursor: pointer;
+}
