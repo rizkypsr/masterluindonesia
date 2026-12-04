@@ -98,3 +98,17 @@ export interface ChapterVideos {
 	};
 	videos: ChapterVideo[];
 }
+
+/** A video search row, same fields as the old Node POST /search video rows. */
+export interface VideoSearchItem {
+	id: number;
+	header_id: number;
+	title: string;
+	detail: string;
+	full_detail: string;
+	timestamp: number;
+	timestamp_formatted?: string | null;
+	type: string;
+	description_wa: string;
+	sub_group_name?: string | null;
+}

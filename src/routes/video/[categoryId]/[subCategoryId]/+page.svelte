@@ -1,15 +1,17 @@
 <script lang="ts">
 	// Same design as the Nuxt app's /video/[categoryId]/[subCategoryId], on the Rust video API.
-	// The Rust API has no video search yet, so both search boxes filter the titles on this page.
+	// Both search boxes search clip subtitles like the old POST /search (GET /api/video/search).
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { tick } from 'svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import FabZoom from '#lib/components/FabZoom.svelte';
 	import FindInPage from '#lib/components/FindInPage.svelte';
-	import { fetchVideoCategory } from '#lib/api/video.js';
+	import { fetchVideoCategory, searchVideos } from '#lib/api/video.js';
+	import VideoSearchResultCard from '#lib/components/video/VideoSearchResultCard.svelte';
 	import { ui } from '#lib/stores/ui.svelte.js';
-	import type { VideoCategoryDetail, VideoGroup } from '#lib/types/video.js';
+	import type { VideoCategoryDetail, VideoGroup, VideoSearchItem } from '#lib/types/video.js';
+	import IconSpinner from '~icons/mdi/autorenew';
 	import IconBack from '~icons/mdi/arrow-left';
 	import IconShare from '~icons/mdi/share-variant';
 	import IconSearch from '~icons/mdi/magnify';
@@ -26,11 +28,18 @@
 	let showMenu = $state(false);
 	let showFind = $state(false);
 
-	// Global search (whole page) and per-group search.
+	// Global search (whole page) and per-group search, as the old page kept them.
 	let globalQuery = $state('');
-	let searched = $state<string | null>(null);
+	let searchedKeyword = $state('');
+	let hasGlobalSearched = $state(false);
+	let isSearching = $state(false);
+	let searchResults = $state<VideoSearchItem[]>([]);
 	let groupSearchOpen = $state<Record<number, boolean>>({});
 	let groupQuery = $state<Record<number, string>>({});
+	let groupResults = $state<Record<number, VideoSearchItem[]>>({});
+	let groupLoading = $state<Record<number, boolean>>({});
+	let expanded = $state(new Set<string>());
+	let speakingKey = $state<string | null>(null);
 
 	const pageTitle = $derived(page.url.searchParams.get('title') || data?.category.title || 'Video');
 
@@ -43,12 +52,94 @@
 			: g.video
 				? [{ key: `g${g.id}`, id: g.id, title: g.video.title || g.title || 'Video' }]
 				: [];
-	const matches = (title: string, q: string) => title.toLowerCase().includes(q.trim().toLowerCase());
 
-	const results = $derived.by(() => {
-		if (!searched || !data) return [];
-		return data.groups.flatMap((g) => items(g).filter((v) => matches(v.title, searched!)).map((v) => ({ ...v, group: g.title })));
-	});
+	const itemKey = (i: VideoSearchItem, scope: string) => `${scope}-${i.type}-${i.header_id}-${i.id}-${i.timestamp || ''}`;
+	function toggleExpand(k: string) {
+		const next = new Set(expanded);
+		if (next.has(k)) next.delete(k);
+		else next.add(k);
+		expanded = next;
+	}
+
+	async function handleGlobalSearch() {
+		if (!globalQuery.trim()) return;
+		searchedKeyword = globalQuery.trim();
+		hasGlobalSearched = true;
+		isSearching = true;
+		searchResults = [];
+		try {
+			searchResults = await searchVideos(searchedKeyword, { category: subId });
+		} catch (e) {
+			console.error('Search failed:', e);
+		} finally {
+			isSearching = false;
+		}
+	}
+
+	function clearGlobalSearch() {
+		globalQuery = '';
+		searchedKeyword = '';
+		hasGlobalSearched = false;
+		searchResults = [];
+		expanded = new Set();
+	}
+
+	async function handleGroupSearch(groupId: number) {
+		const q = groupQuery[groupId]?.trim();
+		if (!q) {
+			groupResults[groupId] = [];
+			return;
+		}
+		groupLoading[groupId] = true;
+		try {
+			groupResults[groupId] = await searchVideos(q, { group: groupId });
+		} catch (e) {
+			console.error('Sub-category search failed:', e);
+			groupResults[groupId] = [];
+		} finally {
+			groupLoading[groupId] = false;
+		}
+	}
+
+	function openGroupSearch(groupId: number) {
+		for (const id of Object.keys(groupSearchOpen).map(Number)) if (id !== groupId && groupSearchOpen[id]) closeGroupSearch(id);
+		groupSearchOpen[groupId] = true;
+		groupQuery[groupId] = '';
+		groupResults[groupId] = [];
+	}
+
+	function closeGroupSearch(groupId: number) {
+		groupSearchOpen[groupId] = false;
+		groupQuery[groupId] = '';
+		groupResults[groupId] = [];
+	}
+
+	const openResult = (i: VideoSearchItem) =>
+		goto(`/video/play/sub/${i.header_id}?title=${encodeURIComponent(i.title || '')}${i.timestamp ? `&t=${i.timestamp}` : ''}`);
+
+	function speak(i: VideoSearchItem, k: string) {
+		if (!('speechSynthesis' in window)) return;
+		if (speakingKey === k) {
+			speechSynthesis.cancel();
+			speakingKey = null;
+			return;
+		}
+		speechSynthesis.cancel();
+		const text = i.full_detail
+			.replace(/<br\s*\/?>/gi, '\n')
+			.replace(/<\/p>/gi, '\n')
+			.replace(/<[^>]*>/g, '')
+			.replace(/&nbsp;/g, ' ')
+			.replace(/\n{3,}/g, '\n\n')
+			.trim();
+		const u = new SpeechSynthesisUtterance(text);
+		u.lang = 'id-ID';
+		u.onstart = () => (speakingKey = k);
+		u.onend = u.onerror = () => {
+			if (speakingKey === k) speakingKey = null;
+		};
+		speechSynthesis.speak(u);
+	}
 
 	async function load(id: string) {
 		data = null;
@@ -143,30 +234,39 @@
 		<div class="flex items-center gap-2 rounded-md bg-white px-3 py-2 ring-1 ring-gray-300 focus-within:ring-2 focus-within:ring-primary dark:bg-gray-900 dark:ring-gray-700">
 			<input
 				bind:value={globalQuery}
-				onkeyup={(e) => e.key === 'Enter' && globalQuery.trim() && (searched = globalQuery.trim())}
+				onkeyup={(e) => e.key === 'Enter' && handleGlobalSearch()}
 				placeholder="Cari dalam video ini..."
 				class="min-w-0 flex-1 bg-transparent text-black outline-none placeholder:text-gray-400 dark:text-white"
 			/>
 			{#if globalQuery.trim()}
-				<button onclick={() => (searched = globalQuery.trim())} class="rounded-md bg-primary px-2.5 py-1 text-sm font-medium text-black hover:bg-primary/90">Cari</button>
+				<button onclick={handleGlobalSearch} class="rounded-md bg-primary px-2.5 py-1.5 text-xs font-medium text-black hover:bg-primary/90">Cari</button>
 			{/if}
 		</div>
 	</div>
 
 	<!-- Content -->
 	<div id="video-content" bind:this={contentEl} class="flex-1 overflow-y-auto p-4">
-		{#if searched !== null}
+		{#if hasGlobalSearched}
 			<div class="mb-4 flex items-center justify-between">
-				<p class="text-sm tracking-wide text-gray-400 uppercase dark:text-gray-500">HASIL PENCARIAN "{searched}"</p>
-				<button onclick={() => ((searched = null), (globalQuery = ''))} class="text-sm text-black hover:underline dark:text-primary">Kembali</button>
+				<p class="text-sm tracking-wide text-gray-400 uppercase dark:text-gray-500">HASIL PENCARIAN "{searchedKeyword}"</p>
+				<button onclick={clearGlobalSearch} class="text-sm text-black hover:underline dark:text-primary">Kembali</button>
 			</div>
-			{#if results.length}
-				<div class="space-y-2">
-					{#each results as v (v.key)}
-						<button onclick={() => play(v.id, v.title)} class={itemClass}>
-							<span class={itemText} style="font-size: {fontSize}px">{v.title}</span>
-							{#if v.group}<span class="block text-sm text-gray-400 dark:text-gray-500">{v.group}</span>{/if}
-						</button>
+			{#if isSearching}
+				<div class="flex justify-center py-8"><IconSpinner class="h-8 w-8 animate-spin text-gray-500 dark:text-gray-400" /></div>
+			{:else if searchResults.length > 0}
+				<div class="space-y-4">
+					{#each searchResults as item, n (`${n}-${itemKey(item, 'g')}`)}
+						{@const k = `${n}-${itemKey(item, 'g')}`}
+						<VideoSearchResultCard
+							{item}
+							isExpanded={expanded.has(k)}
+							{fontSize}
+							isSpeaking={speakingKey === k}
+							searchKeyword={searchedKeyword}
+							ontoggle={() => toggleExpand(k)}
+							onnavigate={() => openResult(item)}
+							onspeak={() => speak(item, k)}
+						/>
 					{/each}
 				</div>
 			{:else}
@@ -192,8 +292,8 @@
 		{:else}
 			{#each data.groups as group (group.id)}
 				{@const all = items(group)}
-				{@const q = groupSearchOpen[group.id] ? (groupQuery[group.id] ?? '') : ''}
-				{@const shown = q.trim() ? all.filter((v) => matches(v.title, q)) : all}
+				{@const gq = groupQuery[group.id] ?? ''}
+				{@const gr = groupResults[group.id] ?? []}
 				<div id="group-{group.id}" class="mb-4 border-b border-gray-400 pb-2 dark:border-gray-600">
 					{#if !groupSearchOpen[group.id]}
 						<div class="mb-3 flex items-center justify-between">
@@ -202,7 +302,7 @@
 								<button aria-label="Bagikan" onclick={() => shareGroup(group)} class="rounded p-1 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700">
 									<IconShare class="h-6 w-6 text-black dark:text-white" />
 								</button>
-								<button aria-label="Cari dalam kategori ini" onclick={() => (groupSearchOpen[group.id] = true)} class="rounded p-1 hover:bg-gray-100 dark:hover:bg-gray-700">
+								<button aria-label="Cari dalam kategori ini" onclick={() => openGroupSearch(group.id)} class="rounded p-1 hover:bg-gray-100 dark:hover:bg-gray-700">
 									<IconSearch class="h-6 w-6 text-black dark:text-white" />
 								</button>
 							</div>
@@ -215,28 +315,52 @@
 								type="text"
 								placeholder="Cari dalam kategori ini..."
 								autofocus
+								onkeyup={(e) => e.key === 'Enter' && handleGroupSearch(group.id)}
 								class="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2 text-black focus:border-primary focus:outline-none dark:border-gray-600 dark:bg-gray-800 dark:text-white"
 							/>
-							<button
-								aria-label="Tutup pencarian"
-								onclick={() => ((groupSearchOpen[group.id] = false), (groupQuery[group.id] = ''))}
-								class="p-1"
-							>
+							{#if gq.trim()}
+								<button onclick={() => handleGroupSearch(group.id)} class="rounded bg-primary px-3 py-2 text-sm font-medium text-black hover:bg-primary/90">Cari</button>
+							{/if}
+							<button aria-label="Tutup pencarian" onclick={() => closeGroupSearch(group.id)} class="p-1">
 								<IconClose class="h-6 w-6 text-black dark:text-white" />
 							</button>
 						</div>
 					{/if}
 
-					{#if shown.length}
+					<!-- Group search results (the old page showed "no results" as soon as a keyword was typed) -->
+					{#if groupLoading[group.id] || gr.length > 0 || (groupSearchOpen[group.id] && gq.trim() && !groupLoading[group.id] && gr.length === 0)}
+						{#if groupLoading[group.id]}
+							<div class="flex justify-center py-8"><IconSpinner class="h-8 w-8 animate-spin text-gray-500 dark:text-gray-400" /></div>
+						{:else if gr.length > 0}
+							<div class="mb-4 space-y-4">
+								{#each gr as item, n (`${n}-${itemKey(item, `s${group.id}`)}`)}
+									{@const k = `${n}-${itemKey(item, `s${group.id}`)}`}
+									<VideoSearchResultCard
+										{item}
+										isExpanded={expanded.has(k)}
+										{fontSize}
+										isSpeaking={speakingKey === k}
+										searchKeyword={gq}
+										ontoggle={() => toggleExpand(k)}
+										onnavigate={() => openResult(item)}
+										onspeak={() => speak(item, k)}
+									/>
+								{/each}
+							</div>
+						{:else}
+							<div class="py-8 text-center"><p class="text-gray-500 dark:text-gray-400">Tidak ada hasil ditemukan</p></div>
+						{/if}
+					{/if}
+
+					<!-- Video items (when not searching, or when the search has no results) -->
+					{#if !groupSearchOpen[group.id] || !gr.length}
 						<div class="space-y-2">
-							{#each shown as v (v.key)}
+							{#each items(group) as v (v.key)}
 								<button onclick={() => play(v.id, v.title)} class={itemClass}>
 									<span class={itemText} style="font-size: {fontSize}px">{v.title}</span>
 								</button>
 							{/each}
 						</div>
-					{:else}
-						<div class="py-8 text-center"><p class="text-gray-500 dark:text-gray-400">Tidak ada hasil ditemukan</p></div>
 					{/if}
 				</div>
 			{/each}
