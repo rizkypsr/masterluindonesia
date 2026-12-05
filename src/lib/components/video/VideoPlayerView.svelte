@@ -172,7 +172,7 @@
 	function goSlide(track: HTMLElement | null, i: number) {
 		track?.scrollTo({ left: i * track.clientWidth, behavior: 'smooth' });
 	}
-	const thumb = (c: { youtube_id: string | null }) => (c.youtube_id ? `https://img.youtube.com/vi/${c.youtube_id}/mqdefault.jpg` : null);
+	const thumb = (c: { youtube_id: string | null }) => (c.youtube_id ? `https://i.ytimg.com/vi/${c.youtube_id}/mqdefault.jpg` : null);
 
 	function goBack() {
 		if (history.length > 1 && document.referrer.startsWith(location.origin)) history.back();
