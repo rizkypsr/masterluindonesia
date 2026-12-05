@@ -1,3 +1,4 @@
+import { building } from '$app/env';
 import { fetchDetail, listTranscriptEpisodes } from '#lib/api/audio2.js';
 import { ApiError } from '#lib/api/client.js';
 import type { Audio2Detail } from '#lib/types/audio2.js';
@@ -12,7 +13,10 @@ export const prerender = true;
 export const entries: EntryGenerator = async () =>
 	(await listTranscriptEpisodes()).map((e) => ({ id: String(e.id) }));
 
-export const load: PageLoad = async ({ params, fetch }) => {
+// While prerendering, SvelteKit's fetch checks CORS against paths.origin (the canonical site), which the
+// API does not allow; the global fetch has no such check. In the browser keep SvelteKit's fetch.
+export const load: PageLoad = async ({ params, fetch: kitFetch }) => {
+	const fetch = building ? globalThis.fetch : kitFetch;
 	let detail: Audio2Detail | null = null;
 	let notFound = false;
 	try {

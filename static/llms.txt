@@ -1,0 +1,16 @@
+# Master Lu Indonesia
+
+> Audio tanya jawab (Wenda) dan Shuohua Master Lu Jun Hong beserta transkrip berbahasa Indonesia, video dokumentasi dengan subtitle, buku, dan materi belajar Xin Ling Fa Men.
+
+Situs ini berbahasa Indonesia. Setiap episode audio yang memiliki transkrip tersedia sebagai halaman HTML statis.
+
+## Halaman utama
+
+- [Beranda](https://masterluindonesia.com/): ringkasan menu dan konten terbaru
+- [Audio](https://masterluindonesia.com/audio): daftar episode audio per kategori, tahun dan bulan
+- [Video](https://masterluindonesia.com/video): video dokumentasi seminar dan ceramah, dengan subtitle yang dapat dicari
+- [Sitemap](https://masterluindonesia.com/sitemap.xml): semua episode audio yang memiliki transkrip
+
+## Optional
+
+- [Agentic Resource Discovery](https://masterluindonesia.com/.well-known/ard.json): manifest sumber daya untuk agen AI

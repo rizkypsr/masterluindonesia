@@ -3,5 +3,5 @@
 	import ComingSoon from '#lib/components/ComingSoon.svelte';
 </script>
 
-<Seo title="Buku" path="/books" noindex />
+<Seo title="Buku" path="/books" />
 <ComingSoon title="Buku" />

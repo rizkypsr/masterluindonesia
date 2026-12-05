@@ -57,11 +57,10 @@
 		path="/audio2/{detail.episode.id}"
 		type="article"
 		brand={false}
-		noindex={onlySegment || !detail.callers.some((c) => c.segments.length > 0)}
 		jsonLd={audio2JsonLd(detail)}
 	/>
 {:else}
-	<Seo title="Audio" path="/audio2/{episodeId}" noindex />
+	<Seo title="Audio" path="/audio2/{episodeId}" />
 {/if}
 
 <div class="flex h-full flex-col overflow-hidden bg-gray-50 dark:bg-gray-900">

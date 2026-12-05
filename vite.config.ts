@@ -19,6 +19,8 @@ export default defineConfig({
 			// Transcript HTML comes from the CMS: a broken link or anchor in it must not fail the build.
 			prerender: { handleHttpError: 'warn', handleMissingId: 'ignore' },
 			// The site origin; prerendering uses it as `url.origin`, which is what the API's CORS check sees.
+			// Inline the global CSS (~38 KB, ~7 KB gzip) so it does not block the first render.
+			inlineStyleThreshold: 40_000,
 			paths: { origin: process.env.VITE_SITE_URL || 'https://masterluindonesia.com' }
 		}),
 		// Icons are compiled into the bundle per import (`~icons/mdi/play`), never fetched at runtime.

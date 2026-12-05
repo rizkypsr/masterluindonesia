@@ -112,7 +112,7 @@
 						<div class="flex items-center justify-between">
 							<button onclick={() => toggle(category.id)} aria-expanded={open} class="flex flex-1 items-center justify-between">
 								<div class="text-left">
-									<h3 class="text-base font-semibold text-black dark:text-white">{category.title}</h3>
+									<h2 class="text-base font-semibold text-black dark:text-white">{category.title}</h2>
 									<p class="text-lg text-gray-500 dark:text-gray-400">{category.children.length} subkategori</p>
 								</div>
 								{#if open}

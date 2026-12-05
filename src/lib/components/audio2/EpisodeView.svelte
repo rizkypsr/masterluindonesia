@@ -152,6 +152,11 @@
 	let isPlaying = $state(false);
 	let currentTime = $state(0);
 	let duration = $state(0);
+	// Duration from the API ("01:29:50"), shown before the audio has loaded its metadata.
+	const apiDuration = $derived.by(() => {
+		const parts = (detail?.episode.duration ?? '').split(':').map(Number);
+		return parts.length && parts.every(Number.isFinite) ? parts.reduce((t, n) => t * 60 + n, 0) : 0;
+	});
 	let isPlayerMinimized = $state(false);
 	let pendingSeek: number | null = null;
 
@@ -274,8 +279,9 @@
 		pending = false;
 		if (!data) return;
 		onloaded?.(data);
+		// The MP3 (often 20+ MB) is attached on the first play/seek, not here: browsers may download all
+		// of it even with preload="metadata". Until then the player shows the duration from the API.
 		await tick();
-		ensureSource(); // loads metadata so the player shows the real duration
 
 		const segment = segmentId != null ? allSegments.find((s) => s.id === segmentId) : undefined;
 		const start = startAt ?? segment?.timestamp;
@@ -581,13 +587,13 @@
 								type="range"
 								aria-label="Posisi audio"
 								value={currentTime}
-								max={duration || 0}
+								max={duration || apiDuration || 0}
 								step="1"
 								class="player-range h-1 flex-1 cursor-pointer appearance-none rounded-full bg-gray-200 accent-primary dark:bg-gray-600"
 								oninput={onScrub}
 							/>
 							<span class="w-24 text-right text-xs text-gray-500 tabular-nums dark:text-gray-400">
-								{formatTime(currentTime)}/{formatTime(duration)}
+								{formatTime(currentTime)}/{formatTime(duration || apiDuration)}
 							</span>
 						</div>
 						<div class="flex items-center justify-between">

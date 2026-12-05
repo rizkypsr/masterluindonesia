@@ -19,7 +19,7 @@
 	const path = $derived(page.url.pathname.replace(/\/+$/, '') || '/');
 	const cls = (active: boolean) =>
 		active
-			? 'text-[#c09637] dark:text-yellow-400'
+			? 'text-[#8f6d1e] dark:text-yellow-400'
 			: 'text-secondary dark:text-gray-400 group-hover:text-primary dark:group-hover:text-yellow-400';
 	const isActive = (match: string[]) =>
 		match.some((m) => (m === '/' ? path === '/' : path === m || path.startsWith(`${m}/`)));

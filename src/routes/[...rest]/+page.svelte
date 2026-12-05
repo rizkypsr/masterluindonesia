@@ -16,5 +16,5 @@
 	const title = $derived(titles[page.params.rest ?? ''] ?? 'Halaman ini');
 </script>
 
-<Seo {title} path={page.url.pathname} noindex />
+<Seo {title} path={page.url.pathname} />
 <ComingSoon {title} back={() => history.back()} />

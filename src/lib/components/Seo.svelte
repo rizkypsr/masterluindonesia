@@ -18,6 +18,11 @@
 
 	let { title, description = '', path, type = 'website', image = `${SITE_URL}/web-app-manifest-512x512.png`, noindex = false, brand = true, jsonLd = null }: Props = $props();
 
+	// Every page gets a description (Lighthouse SEO); pages without their own get the site summary.
+	const desc = $derived(
+		description ||
+			`${title} di Master Lu Indonesia: audio tanya jawab dan Shuohua Master Lu dengan transkrip bahasa Indonesia, video bersubtitle, dan buku Xin Ling Fa Men.`
+	);
 	const fullTitle = $derived(!brand || title.includes(SITE_NAME) ? title : `${title} | ${SITE_NAME}`);
 	const canonical = $derived(`${SITE_URL}${path}`);
 	// `<` escaped so CMS text can never close the script tag.
@@ -28,18 +33,18 @@
 
 <svelte:head>
 	<title>{fullTitle}</title>
-	{#if description}<meta name="description" content={description} />{/if}
+	<meta name="description" content={desc} />
 	<link rel="canonical" href={canonical} />
 	{#if noindex}<meta name="robots" content="noindex" />{/if}
 	<meta property="og:site_name" content={SITE_NAME} />
 	<meta property="og:locale" content="id_ID" />
 	<meta property="og:type" content={type} />
 	<meta property="og:title" content={title} />
-	{#if description}<meta property="og:description" content={description} />{/if}
+	<meta property="og:description" content={desc} />
 	<meta property="og:url" content={canonical} />
 	<meta property="og:image" content={image} />
 	<meta name="twitter:card" content="summary" />
 	<meta name="twitter:title" content={title} />
-	{#if description}<meta name="twitter:description" content={description} />{/if}
+	<meta name="twitter:description" content={desc} />
 	{@html ld}
 </svelte:head>

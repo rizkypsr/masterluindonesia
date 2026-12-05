@@ -78,7 +78,7 @@
 	}
 </script>
 
-<Seo title="Pengaturan" path="/lainnya" noindex />
+<Seo title="Pengaturan" path="/lainnya" />
 
 {#snippet menuLink(href: string, label: string)}
 	<a {href} class="flex items-center justify-between py-1">

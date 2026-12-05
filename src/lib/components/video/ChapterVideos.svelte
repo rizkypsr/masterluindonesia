@@ -46,7 +46,7 @@
 	}
 </script>
 
-<Seo title="Video" path="/video/{type}-chapter/{chapterId}" noindex />
+<Seo title="Video" path="/video/{type}-chapter/{chapterId}" />
 
 <div class="flex h-full flex-col overflow-hidden bg-gray-50 dark:bg-gray-900">
 	<div class="flex shrink-0 items-center gap-3 bg-white px-4 py-4 shadow-sm dark:bg-gray-800">

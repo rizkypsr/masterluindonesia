@@ -71,9 +71,9 @@ input[type='range'].player-range::-webkit-slider-thumb {
 	color: #4b5563;
 }
 :where(html:not(.dark)) :is(.text-primary, .hover\:text-primary:hover) {
-	color: #9a7400;
+	color: #8f6d1e;
 }
 :where(html:not(.dark)) .group:hover .group-hover\:text-primary,
 :where(html:not(.dark)) .group:active .group-active\:text-primary {
-	color: #9a7400;
+	color: #8f6d1e;
 }

@@ -1,0 +1,26 @@
+{
+  "entries": [
+    {
+      "identifier": "urn:air:masterluindonesia.com:docs:llms",
+      "displayName": "Master Lu Indonesia site summary",
+      "type": "text/markdown",
+      "url": "https://masterluindonesia.com/llms.txt",
+      "description": "Markdown summary of the site (Indonesian): audio Q&A episodes with transcripts, videos with subtitles, and books by Master Lu Jun Hong.",
+      "representativeQueries": [
+        "transkrip audio tanya jawab Master Lu bahasa Indonesia",
+        "video ceramah Master Lu dengan subtitle Indonesia"
+      ]
+    },
+    {
+      "identifier": "urn:air:masterluindonesia.com:docs:sitemap",
+      "displayName": "Master Lu Indonesia sitemap",
+      "type": "application/xml",
+      "url": "https://masterluindonesia.com/sitemap.xml",
+      "description": "Every audio episode page that has an Indonesian transcript.",
+      "representativeQueries": [
+        "daftar episode audio Master Lu yang memiliki transkrip",
+        "find Master Lu audio episode transcripts in Indonesian"
+      ]
+    }
+  ]
+}

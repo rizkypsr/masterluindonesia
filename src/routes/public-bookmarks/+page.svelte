@@ -3,5 +3,5 @@
 	import ComingSoon from '#lib/components/ComingSoon.svelte';
 </script>
 
-<Seo title="Bookmark Publik" path="/public-bookmarks" noindex />
+<Seo title="Bookmark Publik" path="/public-bookmarks" />
 <ComingSoon title="Bookmark Publik" back={() => history.back()} />

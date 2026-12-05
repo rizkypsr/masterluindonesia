@@ -189,7 +189,7 @@
 		image={detail.video.thumbnail ?? undefined}
 	/>
 {:else}
-	<Seo title={pageTitle} path={page.url.pathname} noindex />
+	<Seo title={pageTitle} path={page.url.pathname} />
 {/if}
 
 <div class="flex h-full flex-col overflow-hidden bg-gray-50 dark:bg-gray-900">

@@ -13,6 +13,22 @@
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
 		<!-- Inter, loaded without blocking render (same as the Nuxt app) -->
 		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'" />
+		<link rel="preconnect" href="https://api.mpermai.my.id" crossorigin="anonymous" />
+		<script>
+			// Start the API request a video page needs while the app's JS is still downloading
+			// (request() in src/lib/api/client.ts picks it up). Saves one round of the HTML → JS → API chain.
+			(function () {
+				var p = location.pathname.replace(/\/+$/, ''), m, path;
+				if ((m = p.match(/^\/video\/play\/sub\/(\d+)$/))) path = '/video/' + m[1];
+				else if ((m = p.match(/^\/video\/play\/(\d+)$/))) path = '/video/by-group/' + m[1];
+				else if ((m = p.match(/^\/video\/\d+\/(\d+)$/))) path = '/video/categories/' + m[1];
+				else if (p === '/video') path = '/video/categories';
+				// Production API (same as VITE_API_BASE_URL in .env.production); not in dev (port 3001, local API).
+				if (!path || location.port === '3001') return;
+				var url = 'https://api.mpermai.my.id/api' + path;
+				window.__earlyApi = { url: url, res: fetch(url, { credentials: 'omit', headers: { Accept: 'application/json' } }).catch(function () { return null; }) };
+			})();
+		</script>
 		<script>
 			// Apply the saved theme before first paint (no flash). Default light, like the Nuxt app.
 			try {

@@ -49,7 +49,9 @@
 
 	// ---------------- Collapsing filters (floating SliverAppBar) ----------------
 	let filtersEl = $state<HTMLElement | null>(null);
-	let filtersHeight = $state(0);
+	// Start at the default view's height (measured, 412 px wide) so the prerendered list does not shift
+	// down once the real height is measured (CLS).
+	let filtersHeight = $state(128);
 	// How far the filters are slid up (0 = shown, filtersHeight = gone). Follows the scroll, never more
 	// than the scroll position (so no gap opens above the list), and snaps when scrolling stops.
 	let filtersOffset = $state(0);

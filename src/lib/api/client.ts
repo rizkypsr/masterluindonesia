@@ -56,6 +56,17 @@ function buildUrl(path: string, query?: Query) {
 	return url.toString();
 }
 
+/** The response app.html started for this page's first API call, if it is for `url` (used once). */
+async function takeEarly(url: string): Promise<Response | null> {
+	if (!browser) return null;
+	const w = window as { __earlyApi?: { url: string; res: Promise<Response | null> } };
+	const early = w.__earlyApi;
+	if (!early || early.url !== url) return null;
+	delete w.__earlyApi;
+	const res = await early.res;
+	return res && res.ok ? res : null;
+}
+
 /** Raw request: returns the parsed JSON body as-is (some endpoints, e.g. `/books/{id}`, have no envelope). */
 export async function request<T = unknown>(path: string, opts: RequestOptions = {}): Promise<T> {
 	const headers: Record<string, string> = { Accept: 'application/json' };
@@ -64,13 +75,14 @@ export async function request<T = unknown>(path: string, opts: RequestOptions = 
 	const token = browser ? auth.token : null;
 	if (token && opts.auth !== false) headers.Authorization = `Bearer ${token}`;
 
-	const res = await (opts.fetch ?? fetch)(buildUrl(path, opts.query), {
+	const url = buildUrl(path, opts.query);
+	const res = (method === 'GET' && !headers.Authorization && (await takeEarly(url))) || (await (opts.fetch ?? fetch)(url, {
 		method,
 		headers,
 		body: opts.body !== undefined ? JSON.stringify(opts.body) : method !== 'GET' ? '{}' : undefined,
 		credentials: 'omit',
 		signal: opts.signal
-	});
+	}));
 
 	const text = await res.text();
 	let json: unknown = null;
