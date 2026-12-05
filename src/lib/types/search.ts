@@ -17,6 +17,7 @@ export interface SearchItem {
 	segment_title_plain?: string | null;
 	aired_on?: string | null;
 	category?: { id: number; title: string } | null;
+	description_wa?: string;
 }
 
 /** GET /api/v2/search data (masterlu_api/docs/SEARCH_V2_API.md). */

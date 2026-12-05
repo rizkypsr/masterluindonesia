@@ -98,8 +98,10 @@
 	// (#lib/api/audio2.js fetchCategoryMonth / fetchTimelineMonth). Picking a year or month loads it.
 	let categories = $state<Audio2Category[]>([]);
 	let categoriesPending = $state(false);
+	let categoriesFailed = $state(false);
 	let catPage = $state<Audio2MonthPage | null>(null);
 	let episodesPending = $state(false);
+	let episodesFailed = $state(false);
 
 	const selectedCategory = $derived(categories.find((c) => c.id === s.categoryId) ?? null);
 	const yearGroups = $derived(catPage?.years ?? []);
@@ -117,13 +119,20 @@
 
 	async function loadCategories() {
 		categoriesPending = categories.length === 0;
+		categoriesFailed = false;
 		try {
 			applyCategories(await fetchCategories());
 		} catch (e) {
 			console.error('Failed to load Audio 2 categories', e);
+			categoriesFailed = categories.length === 0;
 		} finally {
 			categoriesPending = false;
 		}
+	}
+
+	async function retryCategories() {
+		await loadCategories();
+		if (!categoriesFailed) loadEpisodes();
 	}
 
 	let episodesRequest = 0;
@@ -137,6 +146,7 @@
 		const req = ++episodesRequest;
 		episodesShowAll = s.showAll;
 		episodesPending = true;
+		episodesFailed = false;
 		try {
 			const data = await fetchCategoryMonth(s.categoryId, s.showAll, { year: s.year, month: s.month, fresh });
 			if (req !== episodesRequest) return;
@@ -144,7 +154,8 @@
 			s.year = data.years.length > 0 ? data.year : undefined;
 			s.month = data.years.length > 0 ? data.month : undefined;
 		} catch (e) {
-			if (req === episodesRequest) catPage = null;
+			// Keep the year / month chips of the page on screen, so another one can be picked.
+			if (req === episodesRequest) episodesFailed = true;
 			console.error('Failed to load Audio 2 episodes', e);
 		} finally {
 			if (req === episodesRequest) episodesPending = false;
@@ -177,6 +188,7 @@
 	// ---------------- Per timeline ----------------
 	let tlPage = $state<Audio2MonthPage<Audio2TimelineEpisode> | null>(null);
 	let timelinePending = $state(false);
+	let timelineFailed = $state(false);
 	const timelineYears = $derived(tlPage?.years ?? []);
 	const timelineMonths = $derived(timelineYears.find((y) => y.year === s.tlYear)?.months ?? []);
 	const timelineEpisodes = $derived(tlPage?.episodes ?? []);
@@ -195,12 +207,13 @@
 		const req = ++timelineRequest;
 		timelineShowAll = s.showAll;
 		timelinePending = !silent;
+		if (!silent) timelineFailed = false;
 		try {
 			const data = await fetchTimelineMonth(s.showAll, { year: s.tlYear, month: s.tlMonth, fresh: silent });
 			if (req !== timelineRequest) return;
 			applyTimeline(data);
 		} catch (e) {
-			if (req === timelineRequest && !silent) tlPage = null; // a failed refresh keeps the list
+			if (req === timelineRequest && !silent) timelineFailed = true; // a failed silent refresh keeps the list as is
 			console.error('Failed to load Audio 2 timeline', e);
 		} finally {
 			if (req === timelineRequest) timelinePending = false;
@@ -271,7 +284,9 @@
 	let searchedKeyword = $state('');
 	let hasSearched = $state(false);
 	let isSearching = $state(false);
+	let searchFailed = $state(false);
 	let searchResults = $state<SearchItem[]>([]);
+	let searchRequest = 0;
 
 	const searchPlaceholder = $derived(s.view === 'timeline' ? 'Cari dalam tahun ini...' : 'Cari dalam kategori ini...');
 	const canSearch = $derived(s.view === 'category' ? !!s.categoryId : !!tlPage);
@@ -287,16 +302,23 @@
 		hasSearched = true;
 		searchResults = [];
 		isSearching = true;
+		searchFailed = false;
+		const req = ++searchRequest;
 		try {
-			searchResults = await searchAudio(keyword, scope);
+			const found = await searchAudio(keyword, scope);
+			if (req === searchRequest) searchResults = found;
 		} catch (e) {
 			console.error('Audio 2 scoped search failed', e);
+			if (req === searchRequest) searchFailed = true;
 		} finally {
-			isSearching = false;
+			if (req === searchRequest) isSearching = false;
 		}
 	}
 
 	function clearSearch() {
+		searchRequest++;
+		isSearching = false;
+		searchFailed = false;
 		searchQuery = '';
 		searchedKeyword = '';
 		hasSearched = false;
@@ -358,6 +380,13 @@
 				Tampilkan semua audio
 			</button>
 		{/if}
+	</div>
+{/snippet}
+
+{#snippet errorState(text: string, retry: () => void)}
+	<div class="px-4 py-10 text-center">
+		<p class="text-lg text-gray-500 dark:text-gray-400">{text}</p>
+		<button onclick={retry} class="mt-3 rounded-full bg-primary px-4 py-2 font-medium text-black">Coba lagi</button>
 	</div>
 {/snippet}
 
@@ -473,10 +502,14 @@
 		<div class="isolate h-full overflow-y-auto px-4 pb-8" onscroll={onListScroll} style:padding-top="{filtersHeight + 16}px">
 			{#if hasSearched}
 				<p class="mb-4 text-sm tracking-wide text-gray-500 uppercase dark:text-gray-400">HASIL PENCARIAN "{searchedKeyword}"</p>
-				<SearchResults items={searchResults} keyword={searchedKeyword} loading={isSearching} />
+				<SearchResults items={searchResults} keyword={searchedKeyword} loading={isSearching} failed={searchFailed} onretry={runSearch} />
 			{:else if s.view === 'category'}
-				{#if episodesPending}
+				{#if categoriesFailed}
+					{@render errorState('Gagal memuat kategori', retryCategories)}
+				{:else if episodesPending}
 					{@render skeleton(4)}
+				{:else if episodesFailed}
+					{@render errorState('Gagal memuat audio', () => loadEpisodes())}
 				{:else if yearGroups.length > 0}
 					<p class="mb-3 text-sm text-gray-500 dark:text-gray-400">
 						{selectedCategory?.title} · {periodLabel(s.month, s.year)} · {visibleEpisodes.length} episode{s.showAll ? '' : ' dengan transkrip'}
@@ -489,6 +522,8 @@
 				{/if}
 			{:else if timelinePending}
 				{@render skeleton(5)}
+			{:else if timelineFailed}
+				{@render errorState('Gagal memuat audio', () => loadTimeline())}
 			{:else if timelineMonths.length > 0}
 				<p class="mb-3 text-sm text-gray-500 dark:text-gray-400">
 					{periodLabel(s.tlMonth, s.tlYear)} · semua kategori · {timelineEpisodes.length} episode{s.showAll ? '' : ' dengan transkrip'}

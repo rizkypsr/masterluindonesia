@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Port of the Nuxt BookmarkModal: bottom sheets "Tambah Bookmark" and "Buat Folder Baru".
 	import { fade, fly } from 'svelte/transition';
-	import { bookmarks } from '#lib/stores/bookmark.svelte.js';
+	import { bookmarkError, bookmarks } from '#lib/stores/bookmark.svelte.js';
 	import { ui } from '#lib/stores/ui.svelte.js';
 	import IconFolderPlus from '~icons/mdi/folder-plus-outline';
 
@@ -22,7 +22,8 @@
 			ui.toast('Folder berhasil dibuat', 'success');
 			folderOpen = false;
 		} catch (e) {
-			ui.toast(e instanceof Error && e.message ? e.message : 'Gagal membuat folder', 'error');
+			console.error('Failed to create folder', e);
+			ui.toast(bookmarkError(e, 'membuat folder'), 'error');
 		} finally {
 			creating = false;
 		}

@@ -1,12 +1,13 @@
 <script lang="ts">
+	import { goBack as appBack } from '#lib/stores/nav.svelte.js';
 	import { browser } from '$app/env';
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import EpisodeView from '#lib/components/audio2/EpisodeView.svelte';
 	import { audio2JsonLd, audio2SeoDescription, audio2SeoTitle } from '#lib/seo.js';
 	import type { PageProps } from './$types';
+	import type { Audio2Detail } from '#lib/types/audio2.js';
 	import IconShare from '~icons/mdi/share-variant';
 	import IconPlus from '~icons/mdi/magnify-plus-outline';
 	import IconMinus from '~icons/mdi/magnify-minus-outline';
@@ -15,7 +16,9 @@
 	let { data }: PageProps = $props();
 
 	const episodeId = $derived(page.params.id ?? '');
-	const detail = $derived(data.detail);
+	// The player loads the episode itself when the page load failed (or on "Coba lagi"); use that too.
+	let loaded = $state<Audio2Detail | null>(null);
+	const detail = $derived(data.detail ?? (loaded && String(loaded.episode.id) === episodeId ? loaded : null));
 
 	// Deep link: ?t=seconds&segment=id&only=1. Read in the browser only (prerendered pages have no query).
 	const query = $derived(browser ? page.url.searchParams : new URLSearchParams());
@@ -42,10 +45,7 @@
 	let scrollEl = $state<HTMLElement | null>(null);
 
 	// Back to where we came from inside the app, else to the Audio menu (direct link / new tab).
-	function goBack() {
-		if (history.length > 1 && document.referrer.startsWith(location.origin)) history.back();
-		else goto('/audio');
-	}
+	const goBack = () => appBack('/audio');
 
 	const fab = 'flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-lg ring-1 ring-black/5 dark:bg-gray-700 dark:ring-white/10';
 </script>
@@ -78,6 +78,7 @@
 				bind:this={episodeView}
 				{episodeId}
 				initial={detail}
+				onloaded={(d) => (loaded = d)}
 				segmentId={segmentParam}
 				startAt={tParam}
 				{onlySegment}

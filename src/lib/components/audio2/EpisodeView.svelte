@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { fetchDetail } from '#lib/api/audio2.js';
 	import { ApiError } from '#lib/api/client.js';
+	import { speak, stopSpeech } from '#lib/utils/speech.js';
 	import { portal } from '#lib/actions.js';
 	import { audio2Detail } from '#lib/stores/audio2.svelte.js';
 	import { shareLink, ui } from '#lib/stores/ui.svelte.js';
@@ -321,19 +322,28 @@
 
 	let speakingId = $state<number | null>(null);
 	function speakSegment(seg: Audio2Segment) {
-		if (!window.speechSynthesis) return;
-		window.speechSynthesis.cancel();
 		if (speakingId === seg.id) {
+			stopSpeech();
 			speakingId = null;
 			return;
 		}
-		const utterance = new SpeechSynthesisUtterance(plainById.get(seg.id) ?? '');
-		utterance.lang = 'id-ID';
-		utterance.onstart = () => (speakingId = seg.id);
-		utterance.onend = utterance.onerror = () => {
-			if (speakingId === seg.id) speakingId = null;
-		};
-		window.speechSynthesis.speak(utterance);
+		speak(plainById.get(seg.id) ?? '', {
+			onstart: () => (speakingId = seg.id),
+			onend: () => speakingId === seg.id && (speakingId = null),
+			onerror: (error) => {
+				if (speakingId === seg.id) speakingId = null;
+				ui.toast(error === 'unsupported' ? 'Perangkat tidak mendukung suara' : 'Gagal memutar suara', 'error');
+			}
+		});
+	}
+
+	/** The MP3 failed (gone, offline, unsupported): say so, and drop it so the next tap loads it again. */
+	function onAudioError() {
+		if (!audioEl?.getAttribute('src') || audioEl.error?.code === MediaError.MEDIA_ERR_ABORTED) return;
+		ui.toast('Gagal memutar audio', 'error');
+		audioEl.removeAttribute('src');
+		audioEl.load();
+		isPlaying = false;
 	}
 
 	function openSegmentDetail(seg: Audio2Segment) {
@@ -400,6 +410,9 @@
 	{:else if loadError || !detail}
 		<div class="py-12 text-center">
 			<p class="text-lg text-gray-600 dark:text-gray-400">{loadError || 'Episode tidak ditemukan'}</p>
+			{#if loadError && loadError !== 'Episode tidak ditemukan'}
+				<button class="mt-4 mr-2 rounded-full bg-primary px-4 py-2 font-medium text-black" onclick={() => load(episodeId)}>Coba lagi</button>
+			{/if}
 			{#if inline}
 				<button class="mt-4 rounded-full bg-primary px-4 py-2 font-medium text-black" onclick={() => oncollapse?.()}>Tutup</button>
 			{:else}
@@ -554,6 +567,7 @@
 		onplay={() => (isPlaying = true)}
 		onpause={() => (isPlaying = false)}
 		onended={() => (isPlaying = false)}
+		onerror={onAudioError}
 	></audio>
 
 	<!-- Bottom player. In the list it replaces the bottom nav and is moved to <body> so it stays

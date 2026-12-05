@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Same design as the Nuxt app's /video/[categoryId]/[subCategoryId], on the Rust video API.
 	// Both search boxes search clip subtitles like the old POST /search (GET /api/video/search).
+	import { goBack as appBack } from '#lib/stores/nav.svelte.js';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { tick } from 'svelte';
@@ -8,6 +9,8 @@
 	import FabZoom from '#lib/components/FabZoom.svelte';
 	import FindInPage from '#lib/components/FindInPage.svelte';
 	import { fetchVideoCategory, searchVideos } from '#lib/api/video.js';
+	import { ApiError } from '#lib/api/client.js';
+	import { speak as speakText, stopSpeech } from '#lib/utils/speech.js';
 	import VideoSearchResultCard from '#lib/components/video/VideoSearchResultCard.svelte';
 	import { ui } from '#lib/stores/ui.svelte.js';
 	import type { VideoCategoryDetail, VideoGroup, VideoSearchItem } from '#lib/types/video.js';
@@ -22,6 +25,7 @@
 
 	let data = $state<VideoCategoryDetail | null>(null);
 	let error = $state<string | null>(null);
+	let notFound = $state(false);
 	let contentEl = $state<HTMLElement | null>(null);
 	let fontSize = $state(18);
 	let fabOpen = $state(false);
@@ -33,11 +37,15 @@
 	let searchedKeyword = $state('');
 	let hasGlobalSearched = $state(false);
 	let isSearching = $state(false);
+	let searchFailed = $state(false);
+	let searchReq = 0;
 	let searchResults = $state<VideoSearchItem[]>([]);
 	let groupSearchOpen = $state<Record<number, boolean>>({});
 	let groupQuery = $state<Record<number, string>>({});
 	let groupResults = $state<Record<number, VideoSearchItem[]>>({});
 	let groupLoading = $state<Record<number, boolean>>({});
+	let groupFailed = $state<Record<number, boolean>>({});
+	const groupReq: Record<number, number> = {};
 	let expanded = $state(new Set<string>());
 	let speakingKey = $state<string | null>(null);
 
@@ -66,17 +74,24 @@
 		searchedKeyword = globalQuery.trim();
 		hasGlobalSearched = true;
 		isSearching = true;
+		searchFailed = false;
 		searchResults = [];
+		const req = ++searchReq;
 		try {
-			searchResults = await searchVideos(searchedKeyword, { category: subId });
+			const found = await searchVideos(searchedKeyword, { category: subId });
+			if (req === searchReq) searchResults = found;
 		} catch (e) {
 			console.error('Search failed:', e);
+			if (req === searchReq) searchFailed = true;
 		} finally {
-			isSearching = false;
+			if (req === searchReq) isSearching = false;
 		}
 	}
 
 	function clearGlobalSearch() {
+		searchReq++;
+		isSearching = false;
+		searchFailed = false;
 		globalQuery = '';
 		searchedKeyword = '';
 		hasGlobalSearched = false;
@@ -86,18 +101,22 @@
 
 	async function handleGroupSearch(groupId: number) {
 		const q = groupQuery[groupId]?.trim();
+		const req = (groupReq[groupId] = (groupReq[groupId] ?? 0) + 1);
+		groupFailed[groupId] = false;
+		groupResults[groupId] = [];
 		if (!q) {
-			groupResults[groupId] = [];
+			groupLoading[groupId] = false;
 			return;
 		}
 		groupLoading[groupId] = true;
 		try {
-			groupResults[groupId] = await searchVideos(q, { group: groupId });
+			const found = await searchVideos(q, { group: groupId });
+			if (req === groupReq[groupId]) groupResults[groupId] = found;
 		} catch (e) {
 			console.error('Sub-category search failed:', e);
-			groupResults[groupId] = [];
+			if (req === groupReq[groupId]) groupFailed[groupId] = true;
 		} finally {
-			groupLoading[groupId] = false;
+			if (req === groupReq[groupId]) groupLoading[groupId] = false;
 		}
 	}
 
@@ -109,6 +128,9 @@
 	}
 
 	function closeGroupSearch(groupId: number) {
+		groupReq[groupId] = (groupReq[groupId] ?? 0) + 1;
+		groupLoading[groupId] = false;
+		groupFailed[groupId] = false;
 		groupSearchOpen[groupId] = false;
 		groupQuery[groupId] = '';
 		groupResults[groupId] = [];
@@ -118,13 +140,11 @@
 		goto(`/video/play/sub/${i.header_id}?title=${encodeURIComponent(i.title || '')}${i.timestamp ? `&t=${i.timestamp}` : ''}`);
 
 	function speak(i: VideoSearchItem, k: string) {
-		if (!('speechSynthesis' in window)) return;
 		if (speakingKey === k) {
-			speechSynthesis.cancel();
+			stopSpeech();
 			speakingKey = null;
 			return;
 		}
-		speechSynthesis.cancel();
 		const text = i.full_detail
 			.replace(/<br\s*\/?>/gi, '\n')
 			.replace(/<\/p>/gi, '\n')
@@ -132,24 +152,29 @@
 			.replace(/&nbsp;/g, ' ')
 			.replace(/\n{3,}/g, '\n\n')
 			.trim();
-		const u = new SpeechSynthesisUtterance(text);
-		u.lang = 'id-ID';
-		u.onstart = () => (speakingKey = k);
-		u.onend = u.onerror = () => {
-			if (speakingKey === k) speakingKey = null;
-		};
-		speechSynthesis.speak(u);
+		speakText(text, {
+			onstart: () => (speakingKey = k),
+			onend: () => speakingKey === k && (speakingKey = null),
+			onerror: (err) => {
+				if (speakingKey === k) speakingKey = null;
+				ui.toast(err === 'unsupported' ? 'Perangkat tidak mendukung suara' : 'Gagal memutar suara', 'error');
+			}
+		});
 	}
 
 	async function load(id: string) {
 		data = null;
 		error = null;
+		notFound = false;
 		try {
 			const d = await fetchVideoCategory(id);
 			if (id !== subId) return;
 			data = d;
 		} catch (e) {
-			if (id === subId) error = e instanceof Error ? e.message : 'Gagal memuat video';
+			console.error('Failed to load video category', e);
+			if (id !== subId) return;
+			notFound = e instanceof ApiError && e.status === 404;
+			error = notFound ? 'Kategori video tidak ditemukan' : 'Gagal memuat video';
 			return;
 		}
 		// Shared link to one group: ?groupId=35
@@ -182,10 +207,7 @@
 
 	const play = (id: number, title: string) => goto(`/video/play/${id}?title=${encodeURIComponent(title)}`);
 
-	function goBack() {
-		if (history.length > 1 && document.referrer.startsWith(location.origin)) history.back();
-		else goto(`/video?categoryId=${page.params.categoryId}`);
-	}
+	const goBack = () => appBack(`/video?categoryId=${page.params.categoryId}`);
 
 	const itemClass =
 		'relative block w-full rounded py-2 text-left transition-colors hover:bg-gray-100 active:scale-95 active:bg-gray-200 dark:hover:bg-gray-800 dark:active:bg-gray-700';
@@ -269,13 +291,20 @@
 						/>
 					{/each}
 				</div>
+			{:else if searchFailed}
+				<div class="py-8 text-center">
+					<p class="text-gray-500 dark:text-gray-400">Pencarian gagal</p>
+					<button onclick={handleGlobalSearch} class="mt-3 rounded-lg bg-primary px-4 py-2 font-medium text-black">Coba lagi</button>
+				</div>
 			{:else}
 				<div class="py-8 text-center"><p class="text-gray-500 dark:text-gray-400">Tidak ada hasil ditemukan</p></div>
 			{/if}
 		{:else if error}
 			<div class="py-8 text-center">
 				<p class="text-red-600 dark:text-red-400">{error}</p>
-				<button onclick={() => load(subId)} class="mt-3 rounded-lg bg-primary px-4 py-2 font-medium text-black">Coba lagi</button>
+				{#if !notFound}
+					<button onclick={() => load(subId)} class="mt-3 rounded-lg bg-primary px-4 py-2 font-medium text-black">Coba lagi</button>
+				{/if}
 			</div>
 		{:else if !data}
 			<div class="space-y-6">
@@ -290,6 +319,9 @@
 				{/each}
 			</div>
 		{:else}
+			{#if data.groups.length === 0}
+				<p class="py-8 text-center text-gray-500 dark:text-gray-400">Belum ada video</p>
+			{/if}
 			{#each data.groups as group (group.id)}
 				{@const all = items(group)}
 				{@const gq = groupQuery[group.id] ?? ''}
@@ -328,9 +360,14 @@
 					{/if}
 
 					<!-- Group search results (the old page showed "no results" as soon as a keyword was typed) -->
-					{#if groupLoading[group.id] || gr.length > 0 || (groupSearchOpen[group.id] && gq.trim() && !groupLoading[group.id] && gr.length === 0)}
+					{#if groupSearchOpen[group.id] && (groupLoading[group.id] || gr.length > 0 || groupFailed[group.id] || (gq.trim() && gr.length === 0))}
 						{#if groupLoading[group.id]}
 							<div class="flex justify-center py-8"><IconSpinner class="h-8 w-8 animate-spin text-gray-500 dark:text-gray-400" /></div>
+						{:else if groupFailed[group.id]}
+							<div class="py-8 text-center">
+								<p class="text-gray-500 dark:text-gray-400">Pencarian gagal</p>
+								<button onclick={() => handleGroupSearch(group.id)} class="mt-3 rounded-lg bg-primary px-4 py-2 font-medium text-black">Coba lagi</button>
+							</div>
 						{:else if gr.length > 0}
 							<div class="mb-4 space-y-4">
 								{#each gr as item, n (`${n}-${itemKey(item, `s${group.id}`)}`)}

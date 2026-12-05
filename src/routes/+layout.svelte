@@ -5,13 +5,21 @@
 	import Toaster from '#lib/components/Toaster.svelte';
 	import BookmarkModal from '#lib/components/BookmarkModal.svelte';
 	import { ui } from '#lib/stores/ui.svelte.js';
+	import { onMount } from 'svelte';
+	import { applyHistoryRetention } from '#lib/api/history.js';
+	import { afterNavigate } from '$app/navigation';
+	import { trackNavigation } from '#lib/stores/nav.svelte.js';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 
 	// Top-level tabs show the bottom nav; the Audio player takes its place while open.
-	const mainPages = ['/', '/audio', '/video', '/books', '/lainnya'];
+	const mainPages = ['/', '/audio', '/video', '/lainnya'];
 	const path = $derived(page.url.pathname.replace(/\/+$/, '') || '/');
+	// App start (Nuxt index.vue): drop reading history older than the user's retention choice.
+	onMount(applyHistoryRetention);
+	afterNavigate(trackNavigation);
+
 	const showBottomNav = $derived(!ui.hideBottomNav && mainPages.includes(path));
 </script>
 

@@ -1,7 +1,7 @@
 // Legacy auth flow (docs/AUTH_DESIGN.md): POST /auth/logingoogle {idToken} → token,
 // then GET /auth/get-session. Bearer header only, no cookies. Do not use /auth/v2/* until the
 // backend confirms it is routed in production.
-import { request } from '#lib/api/client.js';
+import { ApiError, request } from '#lib/api/client.js';
 
 const KEY = 'auth_token';
 
@@ -57,7 +57,11 @@ class AuthStore {
 		await this.fetchSession();
 	}
 
-	/** `get-session` returns a bare `{user, session}` or null (expired / unknown token). */
+	/**
+	 * `get-session` returns a bare `{user, session}` or null (expired / unknown token). Only that, or a
+	 * 401 / 403, signs the user out: a server error or no connection keeps the token (the next
+	 * ensureSession() tries again), so a flaky network does not log anyone out.
+	 */
 	async fetchSession() {
 		if (!this.token) {
 			this.user = null;
@@ -71,6 +75,7 @@ class AuthStore {
 			}
 		} catch (e) {
 			console.error('get-session failed', e);
+			if (!(e instanceof ApiError && (e.status === 401 || e.status === 403))) return null;
 		}
 		this.setToken(null);
 		this.user = null;

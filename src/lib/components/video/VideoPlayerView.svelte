@@ -2,13 +2,15 @@
 	// Same design and URLs as the Nuxt app: /video/play/[id] (variant "main") takes a group id, like
 	// the old app, so shared links keep working (GET /api/video/by-group/{id}); /video/play/sub/[id]
 	// (variant "clip") takes a video id (GET /api/video/{id}).
-	import { goto } from '$app/navigation';
+	import { goBack as appBack } from '#lib/stores/nav.svelte.js';
 	import { page } from '$app/state';
 	import { browser } from '$app/env';
 	import Seo from '#lib/components/Seo.svelte';
 	import FabZoom from '#lib/components/FabZoom.svelte';
 	import YouTubePlayer from './YouTubePlayer.svelte';
 	import { fetchVideo, fetchVideoByGroup } from '#lib/api/video.js';
+	import { ApiError } from '#lib/api/client.js';
+	import { speak as speakText } from '#lib/utils/speech.js';
 	import { clip } from '#lib/seo.js';
 	import { ui } from '#lib/stores/ui.svelte.js';
 	import { bookmarks } from '#lib/stores/bookmark.svelte.js';
@@ -34,6 +36,7 @@
 
 	let detail = $state<VideoDetail | null>(null);
 	let error = $state<string | null>(null);
+	let notFound = $state(false);
 	let contentEl = $state<HTMLElement | null>(null);
 	let player = $state<{ seek: (s: number) => void } | null>(null);
 
@@ -52,13 +55,17 @@
 	async function load(id: string) {
 		detail = null;
 		error = null;
+		notFound = false;
 		subtitleSearch = '';
 		limit = PAGE;
 		try {
 			const d = await (variant === 'main' ? fetchVideoByGroup(id) : fetchVideo(id));
 			if (id === videoId) detail = d;
 		} catch (e) {
-			if (id === videoId) error = e instanceof Error ? e.message : 'Gagal memuat video';
+			console.error('Failed to load video', e);
+			if (id !== videoId) return;
+			notFound = e instanceof ApiError && e.status === 404;
+			error = notFound ? 'Video tidak ditemukan' : 'Gagal memuat video';
 		}
 	}
 	$effect(() => {
@@ -116,11 +123,9 @@
 	}
 
 	function speak(text: string) {
-		if (!('speechSynthesis' in window)) return;
-		speechSynthesis.cancel();
-		const u = new SpeechSynthesisUtterance(text);
-		u.lang = 'id-ID';
-		speechSynthesis.speak(u);
+		speakText(text, {
+			onerror: (err) => ui.toast(err === 'unsupported' ? 'Perangkat tidak mendukung suara' : 'Gagal memutar suara', 'error')
+		});
 	}
 
 	function share() {
@@ -174,10 +179,7 @@
 	}
 	const thumb = (c: { youtube_id: string | null }) => (c.youtube_id ? `https://i.ytimg.com/vi/${c.youtube_id}/mqdefault.jpg` : null);
 
-	function goBack() {
-		if (history.length > 1 && document.referrer.startsWith(location.origin)) history.back();
-		else goto('/');
-	}
+	const goBack = () => appBack('/');
 </script>
 
 {#if detail}
@@ -206,7 +208,9 @@
 		{#if error}
 			<div class="p-4 text-center">
 				<p class="text-red-600 dark:text-red-400">{error}</p>
-				<button onclick={() => load(videoId)} class="mt-3 rounded-lg bg-primary px-4 py-2 font-medium text-black">Coba lagi</button>
+				{#if !notFound}
+					<button onclick={() => load(videoId)} class="mt-3 rounded-lg bg-primary px-4 py-2 font-medium text-black">Coba lagi</button>
+				{/if}
 			</div>
 		{:else if !detail}
 			<div class="space-y-4 p-4">
@@ -221,7 +225,9 @@
 					<YouTubePlayer bind:this={player} youtubeId={detail.video.youtube_id} start={startAt} />
 				{/key}
 			{:else}
-				<div class="aspect-video bg-black"></div>
+				<div class="flex aspect-video items-center justify-center bg-black">
+					<p class="text-gray-300">Video belum tersedia</p>
+				</div>
 			{/if}
 
 			<!-- Video Info -->
@@ -337,7 +343,7 @@
 											class="flex w-full shrink-0 basis-full snap-start items-center gap-4 pr-4"
 										>
 											{#if thumb(item)}
-												<img src={thumb(item)} alt={item.title} class="h-24 w-36 shrink-0 rounded-lg bg-gray-200 object-cover dark:bg-gray-700" />
+												<img src={thumb(item)} alt={item.title} loading="lazy" decoding="async" width="144" height="96" class="h-24 w-36 shrink-0 rounded-lg bg-gray-200 object-cover dark:bg-gray-700" />
 											{:else}
 												<div class="h-24 w-36 shrink-0 rounded-lg bg-gray-200 dark:bg-gray-700"></div>
 											{/if}

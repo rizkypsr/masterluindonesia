@@ -39,12 +39,14 @@
 		keyword: string;
 		results: SearchItem[];
 		loading: boolean;
+		failed: boolean;
+		req: number;
 	}
 	let searches = $state<Record<number, EpSearch>>({});
 	const inputs: Record<number, HTMLInputElement | undefined> = {};
 
 	async function openSearch(id: number) {
-		searches[id] = { query: '', keyword: '', results: [], loading: false };
+		searches[id] = { query: '', keyword: '', results: [], loading: false, failed: false, req: 0 };
 		await tick();
 		inputs[id]?.focus();
 	}
@@ -57,15 +59,19 @@
 		const s = searches[id];
 		const keyword = s?.query.trim();
 		if (!s || !keyword) return;
+		const req = ++s.req;
 		s.keyword = keyword;
 		s.loading = true;
+		s.failed = false;
 		s.results = [];
 		try {
-			s.results = await searchAudio(keyword, { episode: id });
+			const found = await searchAudio(keyword, { episode: id });
+			if (req === s.req) s.results = found;
 		} catch (e) {
 			console.error('Audio 2 episode search failed', e);
+			if (req === s.req) s.failed = true;
 		} finally {
-			s.loading = false;
+			if (req === s.req) s.loading = false;
 		}
 	}
 </script>
@@ -137,7 +143,7 @@
 					</button>
 				</div>
 				{#if s.keyword || s.loading}
-					<div class="mb-4"><SearchResults items={s.results} keyword={s.keyword} loading={s.loading} /></div>
+					<div class="mb-4"><SearchResults items={s.results} keyword={s.keyword} loading={s.loading} failed={s.failed} onretry={() => runSearch(ep.id)} /></div>
 				{/if}
 			{/if}
 		</div>

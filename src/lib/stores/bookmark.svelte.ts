@@ -1,7 +1,15 @@
 // Bookmarks (signed-in users), ported from the Nuxt useBookmark composable: per-type cache for the
 // star state, and the "Tambah Bookmark" sheet (BookmarkModal.svelte, mounted in the root layout).
 import { goto } from '$app/navigation';
-import { api } from '#lib/api/client.js';
+import { ApiError, api } from '#lib/api/client.js';
+
+/** What to tell the user when saving fails (never the server's raw message). */
+export const bookmarkError = (e: unknown, what: string) =>
+	e instanceof ApiError && (e.status === 401 || e.status === 403)
+		? 'Sesi login berakhir, silakan login lagi'
+		: e instanceof ApiError
+			? `Gagal ${what}`
+			: `Gagal ${what}, periksa koneksi internet`;
 import { auth } from '#lib/stores/auth.svelte.js';
 import { ui } from '#lib/stores/ui.svelte.js';
 
@@ -25,6 +33,8 @@ export interface BookmarkDraft {
 	type: number; // 0=folder, 1=video, 2=audio, 3=book, 4=topic1, 5=topic2, 6=topic3
 	title: string;
 	videoLink?: VideoLink | null;
+	/** Book: { bookId } for the book, { bookId, chapterId, page } for a chapter page. */
+	bookLink?: { bookId: number; chapterId?: number; page?: number } | null;
 }
 
 class BookmarkStore {
@@ -87,7 +97,8 @@ class BookmarkStore {
 			this.isModalOpen = false;
 			await this.fetchByType(draft.type);
 		} catch (e) {
-			ui.toast(e instanceof Error && e.message ? e.message : 'Gagal menyimpan bookmark', 'error');
+			console.error('Failed to save bookmark', e);
+			ui.toast(bookmarkError(e, 'menyimpan bookmark'), 'error');
 		} finally {
 			this.isLoading = false;
 		}

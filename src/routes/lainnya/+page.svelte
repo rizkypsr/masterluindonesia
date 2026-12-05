@@ -15,12 +15,17 @@
 	let error = $state<string | null>(null);
 	let googleBtnEl = $state<HTMLElement | null>(null);
 	let gisReady = $state(false);
+	let gisFailed = $state(false);
 
 	onMount(async () => {
 		// 1. Load the user when only the token is stored (after a reload).
 		await auth.ensureSession();
-
 		// 2. Google Sign-In, ID-token (credential) flow: the backend verifies the ID token with Google.
+		await initGoogle();
+	});
+
+	async function initGoogle() {
+		gisFailed = false;
 		try {
 			await loadGoogleScript();
 			if (window.google) {
@@ -33,8 +38,9 @@
 			}
 		} catch (e) {
 			console.error('[Lainnya] Failed to load Google Sign-In SDK:', e);
+			gisFailed = true;
 		}
-	});
+	}
 
 	/**
 	 * Google's official button, rendered invisibly (opacity ~0) on top of our own button. The GIS
@@ -150,6 +156,12 @@
 					</div>
 					{#if isLoading}
 						<p class="mt-2 text-center text-sm text-gray-500 dark:text-gray-400">Memproses...</p>
+					{/if}
+					{#if gisFailed}
+						<p class="mt-2 text-center text-sm text-red-500 dark:text-red-400">
+							Login Google tidak bisa dimuat.
+							<button onclick={initGoogle} class="font-medium underline">Coba lagi</button>
+						</p>
 					{/if}
 				</div>
 			{:else}

@@ -46,9 +46,10 @@
 	async function load() {
 		error = null;
 		try {
-			categories = await fetchVideoMenu();
+			categories = (await fetchVideoMenu()) ?? [];
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Gagal memuat kategori video';
+			console.error('Failed to load video categories', e);
+			error = 'Gagal memuat kategori video';
 			return;
 		}
 		// Shared link: ?categoryId=113 expands that category and scrolls to it.
@@ -82,7 +83,7 @@
 	<!-- Content -->
 	<div class="flex-1 overflow-y-auto px-4 py-4">
 		<div class="pb-4">
-			<img src={BANNER} alt="Gambar" class="rounded-lg" />
+			<img src={BANNER} alt="Gambar" width="1028" height="188" class="h-auto w-full rounded-lg" />
 		</div>
 
 		<p class="mb-6 text-lg text-gray-600 dark:text-gray-400">
@@ -149,6 +150,9 @@
 					</div>
 				{/each}
 			</div>
+			{#if filtered.length === 0}
+				<p class="py-8 text-center text-gray-500 dark:text-gray-400">{searchQuery.trim() ? 'Kategori tidak ditemukan' : 'Belum ada video'}</p>
+			{/if}
 		{/if}
 	</div>
 </div>

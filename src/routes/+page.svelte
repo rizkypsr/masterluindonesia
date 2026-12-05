@@ -9,7 +9,7 @@
 	const menus = [
 		{ href: '/audio', label: 'Audio', desc: 'Per timeline dan per kategori, dengan transkrip', icon: IconMusic, ready: true },
 		{ href: '/video', label: 'Video', desc: 'Ceramah dan seminar Dharma, dengan subtitle', icon: IconVideo, ready: true },
-		{ href: '/books', label: 'Buku', desc: 'Segera hadir', icon: IconBook, ready: false },
+		{ href: '/books', label: 'Buku', desc: 'Baca buku Master Lu, dengan pencarian dan suara', icon: IconBook, ready: true },
 		{ href: '/public-bookmarks', label: 'Bookmark Publik', desc: 'Segera hadir', icon: IconBookmark, ready: false }
 	];
 </script>

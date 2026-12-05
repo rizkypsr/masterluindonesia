@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Same design as the Nuxt /video/{book,topic2,topic3}-chapter/[chapterId] pages, on the Rust
 	// GET /api/video/chapter/{type}/{id}. The old API gave one video; this lists every card.
-	import { goto } from '$app/navigation';
+	import { goBack as appBack } from '#lib/stores/nav.svelte.js';
 	import Seo from '#lib/components/Seo.svelte';
 	import { fetchChapterVideos } from '#lib/api/video.js';
 	import type { ChapterVideo } from '#lib/types/video.js';
@@ -40,10 +40,7 @@
 		}
 	};
 
-	function goBack() {
-		if (history.length > 1 && document.referrer.startsWith(location.origin)) history.back();
-		else goto('/');
-	}
+	const goBack = () => appBack('/');
 </script>
 
 <Seo title="Video" path="/video/{type}-chapter/{chapterId}" />
