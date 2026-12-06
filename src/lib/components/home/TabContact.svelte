@@ -5,18 +5,19 @@
 
 <script lang="ts">
 	// Nuxt TabContact: centres by country and city, searchable.
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { fetchContacts, type ContactDetail } from '#lib/api/home.js';
 	import { ui } from '#lib/stores/ui.svelte.js';
-	import IconSpinner from '~icons/svg-spinners/ring-resize';
-	import IconSearch from '~icons/mdi/magnify';
-	import IconChevron from '~icons/mdi/chevron-down';
-	import IconPin from '~icons/mdi/map-marker-outline';
-	import IconPhone from '~icons/mdi/phone-outline';
-	import IconMail from '~icons/mdi/email-outline';
-	import IconWeb from '~icons/mdi/web';
-	import IconShare from '~icons/mdi/share-variant';
+	// Heroicons, as in the Nuxt page (UIcon i-heroicons-*).
+	import IconSpinner from '~icons/heroicons/arrow-path';
+	import IconSearch from '~icons/heroicons/magnifying-glass';
+	import IconChevron from '~icons/heroicons/chevron-down';
+	import IconPin from '~icons/heroicons/map-pin';
+	import IconPhone from '~icons/heroicons/phone';
+	import IconMail from '~icons/heroicons/envelope';
+	import IconWeb from '~icons/heroicons/globe-alt';
+	import IconShare from '~icons/heroicons/share';
 
 	let countries = $state(cache);
 	let failed = $state(false);
@@ -59,10 +60,23 @@
 			.filter((c) => c !== null);
 	});
 
+	// The Nuxt page unmounts a country/city the search hides, so it comes back closed: forget
+	// the open state of everything not in the current result.
+	$effect(() => {
+		const countryKeys = new Set(filtered.map((c) => c.country));
+		const cityKeys = new Set(filtered.flatMap((c) => c.contact.map((city) => `${c.country}/${city.city}`)));
+		untrack(() => {
+			for (const k of [...openCountries]) if (!countryKeys.has(k)) openCountries.delete(k);
+			for (const k of [...openCities]) if (!cityKeys.has(k)) openCities.delete(k);
+		});
+	});
+
 	const toggle = (set: SvelteSet<string>, key: string) => (set.has(key) ? set.delete(key) : set.add(key));
 
 	function call(phone: string) {
-		const clean = phone.replace(/[^\d+]/g, '').split('/')[0]?.trim();
+		// First number of "604-285-5029 / 604-500-1829" (the Nuxt page stripped the "/" before
+		// splitting, dialling both numbers as one).
+		const clean = (phone.split('/')[0] ?? '').replace(/[^\d+]/g, '');
 		window.open(`tel:${clean}`, '_self');
 	}
 	const email = (address: string) => window.open(`mailto:${address}`, '_self');
@@ -102,10 +116,10 @@
 	{#if failed}
 		<div class="py-12 text-center">
 			<p class="text-red-500 dark:text-red-400">Gagal memuat data</p>
-			<button onclick={load} class="mt-4 rounded-lg border border-primary px-4 py-2 font-medium text-black dark:text-white">Coba lagi</button>
+			<button onclick={load} class="mt-4 inline-flex items-center rounded-md px-2.5 py-1.5 text-sm font-medium text-primary ring ring-primary/50 ring-inset hover:bg-primary/10">Coba Lagi</button>
 		</div>
 	{:else if !countries}
-		<div class="flex justify-center py-12"><IconSpinner class="h-8 w-8 text-primary" /></div>
+		<div class="flex justify-center py-12"><IconSpinner class="h-8 w-8 animate-spin text-primary" /></div>
 	{:else}
 		<div class="space-y-3">
 			{#each filtered as country (country.flag + country.country)}
@@ -113,10 +127,10 @@
 				<div class="rounded-xl bg-white shadow-sm dark:bg-gray-800">
 					<button onclick={() => toggle(openCountries, country.country)} aria-expanded={countryOpen} class="flex w-full items-center justify-between px-4 py-5">
 						<span class="flex items-center gap-3">
-							<img src="https://flagsapi.com/{country.flag}/flat/64.png" alt="" loading="lazy" width="32" height="24" class="h-6 w-8 object-cover" />
+							<img src="https://flagsapi.com/{country.flag}/flat/64.png" alt={country.country} loading="lazy" width="32" height="24" class="h-6 w-8 object-cover" />
 							<span class="text-left text-lg font-medium text-black dark:text-white">{country.country}</span>
 						</span>
-						<IconChevron class="h-6 w-6 text-gray-500 transition-transform dark:text-gray-400 {countryOpen ? 'rotate-180' : ''}" />
+						<IconChevron class="h-5 w-5 text-gray-500 transition-transform dark:text-gray-400 {countryOpen ? 'rotate-180' : ''}" />
 					</button>
 					{#if countryOpen}
 						<div class="space-y-2 px-4 pb-4">
@@ -128,7 +142,7 @@
 										<span class="text-left text-lg font-medium text-black dark:text-white">{city.city}</span>
 										<span class="flex items-center gap-2">
 											<span class="rounded-full bg-[#f8cb45] px-2.5 py-0.5 text-lg font-semibold text-black dark:bg-yellow-500">{city.detail.length}</span>
-											<IconChevron class="h-6 w-6 text-gray-500 transition-transform dark:text-gray-400 {cityOpen ? 'rotate-180' : ''}" />
+											<IconChevron class="h-5 w-5 text-gray-500 transition-transform dark:text-gray-400 {cityOpen ? 'rotate-180' : ''}" />
 										</span>
 									</button>
 									{#if cityOpen}

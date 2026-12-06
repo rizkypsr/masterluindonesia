@@ -15,7 +15,19 @@
 	const BANNER =
 		'/img/main-image-audio-screen.1520aac4.webp';
 
-	let categories = $state<VideoMenuRoot[] | null>(null);
+	// The menu is cached in localStorage and shown at once, then refreshed from the API (its query
+	// takes ~0.5 s on production), so only the very first visit waits for the network.
+	const CACHE_KEY = 'video-menu';
+	function readCache(): VideoMenuRoot[] | null {
+		try {
+			const value = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null');
+			return Array.isArray(value) ? value : null;
+		} catch {
+			return null;
+		}
+	}
+
+	let categories = $state<VideoMenuRoot[] | null>(typeof localStorage === 'undefined' ? null : readCache());
 	let error = $state<string | null>(null);
 	let searchQuery = $state('');
 	let expanded = $state<number[]>([]);
@@ -44,24 +56,37 @@
 		}
 	}
 
+	// Shared link: ?categoryId=113 expands that category and scrolls to it.
+	async function openShared() {
+		const id = Number(page.url.searchParams.get('categoryId'));
+		if (!id) return;
+		if (!expanded.includes(id)) expanded = [...expanded, id];
+		await tick();
+		document.getElementById(`category-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}
+
 	async function load() {
 		error = null;
+		const shown = categories !== null;
 		try {
 			categories = (await fetchVideoMenu()) ?? [];
 		} catch (e) {
 			console.error('Failed to load video categories', e);
-			error = 'Gagal memuat kategori video';
+			// With the cached menu on screen, keep it rather than replacing it with an error.
+			if (!shown) error = 'Gagal memuat kategori video';
 			return;
 		}
-		// Shared link: ?categoryId=113 expands that category and scrolls to it.
-		const id = Number(page.url.searchParams.get('categoryId'));
-		if (id) {
-			if (!expanded.includes(id)) expanded = [...expanded, id];
-			await tick();
-			document.getElementById(`category-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+		try {
+			localStorage.setItem(CACHE_KEY, JSON.stringify(categories));
+		} catch {
+			// storage full or blocked: the menu just isn't cached
 		}
+		if (!shown) await openShared();
 	}
-	onMount(load);
+	onMount(() => {
+		if (categories) openShared();
+		load();
+	});
 </script>
 
 <Seo title="Video Dokumentasi" description="Video ceramah dan seminar Dharma Master Lu dengan subtitle bahasa Indonesia." path="/video" />
