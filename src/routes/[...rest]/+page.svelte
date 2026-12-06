@@ -15,8 +15,8 @@
 		'chat-admin-queue': 'Antrian Jawaban',
 		search: 'Pencarian'
 	};
-	// Pages linked from the Beranda tabs (Paritta, Edukasi, Tentang), by first path segment.
-	const sections: Record<string, string> = { paritta: 'Paritta', edukasi: 'Edukasi', tentang: 'Tentang' };
+	// Pages linked from the Beranda tabs (Edukasi, Tentang), by first path segment.
+	const sections: Record<string, string> = { edukasi: 'Edukasi', tentang: 'Tentang' };
 	const rest = $derived(page.params.rest ?? '');
 	const title = $derived(titles[rest] ?? (rest.includes('/') ? sections[rest.split('/')[0]] : undefined));
 </script>
