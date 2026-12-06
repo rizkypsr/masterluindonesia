@@ -1,21 +1,20 @@
 <script lang="ts">
 	// Nuxt TabEdukasi: section cards and the "Xiao Fang Zi" carousel with its equipment picture.
+	import { imgAttrs } from '#lib/img.js';
 	import Carousel from './Carousel.svelte';
 	import IconArrowRight from '~icons/mdi/arrow-right';
 	import IconArrowLeft from '~icons/mdi/arrow-left';
 	import IconPlus from '~icons/mdi/plus';
 	import IconClose from '~icons/mdi/close';
 
-	const FB = 'https://firebasestorage.googleapis.com/v0/b/master-lu-indonesia.appspot.com/o/images%2F';
-	const X = `${FB}xfz%2F`;
 	const img = {
-		xfz: `${X}xfz_full.png?alt=media&token=a3ecb219-8552-4f51-acc0-9c4688c48a93`,
-		counter: `${X}counter.png?alt=media&token=b5437729-203e-4107-a12a-b06cd45a9c1f`,
-		kain: `${X}kain.png?alt=media&token=77715de1-05ab-4e7a-ab7e-90e8df7461bf`,
-		penaMerah: `${X}pen_full.png?alt=media&token=2bf2ef24-256a-4921-a2a1-223b7237394e`,
-		penaHitam: `${X}black_pen.png?alt=media&token=596786cf-9bd4-4ad2-af2f-52e5093a82a9`,
-		amplop: `${X}amplop.png?alt=media&token=c1698c89-0335-483b-ae36-28825a315908`,
-		buku: `${X}book.png?alt=media&token=c0b11515-be28-4df3-8f11-0edd6bc21222`
+		xfz: `/img/xfz/xfz-full.e4fe6227.webp`,
+		counter: `/img/xfz/counter.235851c8.webp`,
+		kain: `/img/xfz/kain.f0a79128.webp`,
+		penaMerah: `/img/xfz/pen-full.0d651cf7.webp`,
+		penaHitam: `/img/xfz/black-pen.a4b56017.webp`,
+		amplop: `/img/xfz/amplop.7618c457.webp`,
+		buku: `/img/xfz/book.2e1de81c.webp`
 	};
 
 	const perlengkapan: Record<string, { title: string; image: string; description: string }> = {
@@ -49,14 +48,14 @@
 		content?: string;
 	}
 	const xfzItems: XfzItem[] = [
-		{ id: 1, title: 'Xiao Fang Zi', height: 'h-auto', images: [`${X}xfz-2.png?alt=media&token=882e2ea1-1778-4d65-8a18-b71fb8deea82`] },
+		{ id: 1, title: 'Xiao Fang Zi', height: 'h-auto', images: [`/img/xfz/xfz-2.210e3a03.webp`] },
 		{ id: 2, title: 'Perlengkapan Wajib Xiao Fang Zi', height: 'h-32', images: [] },
-		{ id: 3, title: 'Bagian Bacaan di Xiao Fang Zi', height: 'h-auto', images: [`${X}bagian_baca_xfz.png?alt=media&token=35da47a8-2795-428c-9f93-47ec8faa9db4`] },
+		{ id: 3, title: 'Bagian Bacaan di Xiao Fang Zi', height: 'h-auto', images: [`/img/xfz/bagian-baca-xfz.09622d26.webp`] },
 		{
 			id: 4,
 			title: 'Cara Penulisan Nama Penerima',
 			height: 'h-96',
-			images: [`${X}write_name.png?alt=media&token=466f754a-c696-4cac-b2d1-6c4a3683f76a`],
+			images: [`/img/xfz/write-name.ef688d4b.webp`],
 			contentTitle: 'Keterangan',
 			content: '1. Untuk Diri Sendiri\nUntuk Almarhum\nUntuk Arwah Anak Keguguran\nUntuk Arwah Penunggu Rumah\nUntuk Menguraikan Ikatan Karma Buruk'
 		},
@@ -72,7 +71,7 @@
 			id: 6,
 			title: 'Permohonan Setelah Membakar XFZ',
 			height: 'h-auto',
-			images: [`${X}animasi_permohonan.png?alt=media&token=a108f19b-2919-4a16-aad6-6fc16ade839d`],
+			images: [`/img/xfz/animasi-permohonan.cbdf5f8f.webp`],
 			content:
 				'Memohon kepada Na Mo Da Ci Bei Jiu Ku Jiu Nan Guang Da Ling Gan Guan Shi Yin Pu Sa Telah membantu saya memberikan berapa lembar Xiao Fang Zi untuk YYY'
 		}
@@ -90,11 +89,11 @@
 	];
 
 	const sections = [
-		{ lines: ['Tata Cara', 'Sembahyang'], href: '/edukasi/tata-cara-sembahyang', alt: 'Tata Cara Sembahyang', tint: true, src: `${FB}WhatsApp%20Image%202026-04-15%20at%2014.41.46.jpeg?alt=media&token=1c2c293b-3678-44a9-b2dd-08aa831e127b` },
-		{ lines: ['Altar Besar'], href: '/edukasi/altar-besar', alt: 'Altar Besar', tint: false, src: `${FB}altarbesar%2Fimage_1.png?alt=media&token=4c54233e-4de3-4982-ba38-cd3f80e78b97` },
-		{ lines: ['Altar Kecil'], href: '/edukasi/altar-kecil', alt: 'Altar Kecil', tint: true, src: `${FB}altarkecil%2Faltar_kecil.png?alt=media&token=339fefa9-d2be-4124-9d98-98cca6501f41` },
-		{ lines: ['Permohonan', 'Bimbingan Spiritual'], href: '/edukasi/permohonan-bimbingan-spiritual', alt: 'Permohonan Bimbingan Spiritual', tint: false, src: `${FB}bimbingansp.jpeg?alt=media&token=80a558f8-43b3-440e-ac37-2bb0c898424e` },
-		{ lines: ['Permohonan', 'Penggantian Nama'], href: '/edukasi/permohonan-penggantian-nama', alt: 'Permohonan Penggantian Nama', tint: true, src: `${FB}WhatsApp%20Image%202026-04-15%20at%2014.41.34.jpeg?alt=media&token=fbba3e42-b482-460a-8ff3-dc5deed2a82d` }
+		{ lines: ['Tata Cara', 'Sembahyang'], href: '/edukasi/tata-cara-sembahyang', alt: 'Tata Cara Sembahyang', tint: true, src: `/img/whatsapp-image-2026-04-15-at-14-41-46.3fc84f13.webp` },
+		{ lines: ['Altar Besar'], href: '/edukasi/altar-besar', alt: 'Altar Besar', tint: false, src: `/img/altarbesar/image-1.6388fe6b.webp` },
+		{ lines: ['Altar Kecil'], href: '/edukasi/altar-kecil', alt: 'Altar Kecil', tint: true, src: `/img/altarkecil/altar-kecil.c585f435.webp` },
+		{ lines: ['Permohonan', 'Bimbingan Spiritual'], href: '/edukasi/permohonan-bimbingan-spiritual', alt: 'Permohonan Bimbingan Spiritual', tint: false, src: `/img/bimbingansp.0b706e6b.webp` },
+		{ lines: ['Permohonan', 'Penggantian Nama'], href: '/edukasi/permohonan-penggantian-nama', alt: 'Permohonan Penggantian Nama', tint: true, src: `/img/whatsapp-image-2026-04-15-at-14-41-34.45e71fa8.webp` }
 	];
 
 	let carousel = $state<Carousel<XfzItem>>();
@@ -120,7 +119,7 @@
 			{@render more('/edukasi/baca-pr', false)}
 		</div>
 		<div class="relative overflow-hidden">
-			<img src="{FB}image_1.png?alt=media&token=1b87c221-01cd-4b24-a4a2-0f2f22288c10" alt="Baca PR" width="768" height="400" class="w-full" />
+			<img {...imgAttrs('/img/image-1.7e2ebbd2.webp')} src="/img/image-1.7e2ebbd2.webp" alt="Baca PR" class="w-full" loading="eager" fetchpriority="high" />
 		</div>
 	</div>
 
@@ -143,7 +142,7 @@
 						<div class="relative min-h-125">
 							{#each pieces as p (p.key)}
 								<div class="absolute {p.box}">
-									<img src={p.src} alt={p.alt} loading="lazy" class="w-full object-contain" />
+									<img {...imgAttrs(p.src)} src={p.src} alt={p.alt} loading="lazy" class="w-full object-contain" />
 									<button
 										onclick={() => (selected = perlengkapan[p.key])}
 										aria-label="Info {perlengkapan[p.key].title}"
@@ -155,14 +154,14 @@
 							{/each}
 						</div>
 					{:else if item.images.length === 1}
-						<img src={item.images[0]} alt={item.title} loading="lazy" class="w-full rounded-lg object-contain {item.height}" />
+						<img {...imgAttrs(item.images[0])} src={item.images[0]} alt={item.title} loading="lazy" class="w-full rounded-lg object-contain {item.height}" />
 					{:else if item.images.length === 2}
 						<div class="grid grid-cols-2 items-end gap-4">
-							{#each item.images as src (src)}<img {src} alt={item.title} loading="lazy" class="max-h-72 w-full rounded-lg object-contain" />{/each}
+							{#each item.images as src (src)}<img {...imgAttrs(src)} {src} alt={item.title} loading="lazy" class="max-h-72 w-full rounded-lg object-contain" />{/each}
 						</div>
 					{:else}
 						<div class="grid grid-cols-2 items-end gap-2">
-							{#each item.images as src (src)}<img {src} alt={item.title} loading="lazy" class="w-full rounded-lg object-contain {item.height}" />{/each}
+							{#each item.images as src (src)}<img {...imgAttrs(src)} {src} alt={item.title} loading="lazy" class="w-full rounded-lg object-contain {item.height}" />{/each}
 						</div>
 					{/if}
 				</div>
@@ -171,7 +170,7 @@
 
 		<div class="flex items-center justify-between px-4 py-4">
 			<button onclick={() => carousel?.prev()} class="p-2" aria-label="Slide sebelumnya">
-				<IconArrowLeft class="h-6 w-6 text-gray-800 dark:text-white" />
+				<IconArrowLeft class="inline-block h-6 w-6 align-baseline text-gray-800 dark:text-white" />
 			</button>
 			<div class="flex items-center gap-2">
 				{#each xfzItems as item, i (item.id)}
@@ -183,7 +182,7 @@
 				{/each}
 			</div>
 			<button onclick={() => carousel?.next()} class="p-2" aria-label="Slide berikutnya">
-				<IconArrowRight class="h-6 w-6 text-gray-800 dark:text-white" />
+				<IconArrowRight class="inline-block h-6 w-6 align-baseline text-gray-800 dark:text-white" />
 			</button>
 		</div>
 	</div>
@@ -197,7 +196,7 @@
 				{@render more(s.href, s.tint)}
 			</div>
 			<div class="relative overflow-hidden">
-				<img src={s.src} alt={s.alt} loading="lazy" width="768" height="400" class="w-full" />
+				<img {...imgAttrs(s.src)} src={s.src} alt={s.alt} loading="lazy" class="w-full" />
 			</div>
 		</div>
 	{/each}
@@ -218,7 +217,7 @@
 				<h3 class="text-xl font-bold text-gray-900 dark:text-white">{selected.title}</h3>
 				<button onclick={() => (selected = null)} class="p-1" aria-label="Tutup"><IconClose class="h-6 w-6 text-gray-500" /></button>
 			</div>
-			<img src={selected.image} alt={selected.title} class="mx-auto mb-4 h-32 w-32 object-contain" />
+			<img {...imgAttrs(selected.image)} src={selected.image} alt={selected.title} class="mx-auto mb-4 h-32 w-32 object-contain" />
 			<p class="text-center text-gray-700 dark:text-gray-300">{selected.description}</p>
 		</div>
 	</div>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	// Same design as the Nuxt app's /video (masterlu/app/pages/video/index.vue), on the Rust menu API.
+	import { imgAttrs } from '#lib/img.js';
 	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
 	import Seo from '#lib/components/Seo.svelte';
@@ -12,7 +13,7 @@
 	import IconShare from '~icons/mdi/share-variant';
 
 	const BANNER =
-		'https://firebasestorage.googleapis.com/v0/b/master-lu-indonesia.appspot.com/o/images%2Fmain_image_audio_screen.jpeg?alt=media&token=ba63e4f9-e51b-4e3d-a34e-a38c139ace1f';
+		'/img/main-image-audio-screen.1520aac4.webp';
 
 	let categories = $state<VideoMenuRoot[] | null>(null);
 	let error = $state<string | null>(null);
@@ -83,7 +84,7 @@
 	<!-- Content -->
 	<div class="flex-1 overflow-y-auto px-4 py-4">
 		<div class="pb-4">
-			<img src={BANNER} alt="Gambar" width="1028" height="188" class="h-auto w-full rounded-lg" />
+			<img {...imgAttrs(BANNER)} src={BANNER} alt="Gambar" class="h-auto w-full rounded-lg" loading="eager" fetchpriority="high" />
 		</div>
 
 		<p class="mb-6 text-lg text-gray-600 dark:text-gray-400">

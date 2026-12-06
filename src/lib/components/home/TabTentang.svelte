@@ -1,43 +1,43 @@
 <script lang="ts">
 	// Nuxt TabTentang: static sections and the "Lima Pusaka XLFM" carousel.
+	import { imgAttrs } from '#lib/img.js';
 	import Carousel from './Carousel.svelte';
 	import IconArrowRight from '~icons/mdi/arrow-right';
 
-	const IMG = 'https://firebasestorage.googleapis.com/v0/b/master-lu-indonesia.appspot.com/o/images%2Ftentang%2F';
 	const limaPusaka = [
 		{
 			title: 'Membaca paritta',
 			description:
 				'Membina diri tanpa membaca paritta, itu sama dengan tidak membina diri. Sembahyang kepada Buddha tanpa membaca paritta, itu sama dengan tidak sembahyang kepada Buddha.',
-			image: `${IMG}image3.png?alt=media&token=98afcfd4-3ed7-474d-8deb-2bd750862666`,
+			image: `/img/tentang/image3.7817c57f.webp`,
 			href: '/tentang/lima-pusaka/membaca-paritta'
 		},
 		{
 			title: 'Berikrar',
 			description:
 				'Berikrar adalah memohon di dalam hati atau dengan pelan di depan Guan Shi Yin Pu Sa berwelas asih memberikati Anda dari membantu Anda menyelesaikan suatu masalah, kebingungan, depresi, menguraikan bencana besar dan kecil.',
-			image: `${IMG}image4.png?alt=media&token=949f6ff0-4895-4e81-bdde-4ab0fb843841`,
+			image: `/img/tentang/image4.973edfa4.webp`,
 			href: '/tentang/lima-pusaka/berikrar'
 		},
 		{
 			title: 'Melepaskan makhluk hidup',
 			description:
 				'Melepaskan makhluk hidup berarti membina dengan uang, berdana dengan Dharma, berdana dengan membebaskan makhluk lain dari ketakutan, berdana dalam tiga hal ini, adalah pahala yang tak terhingga.',
-			image: `${IMG}image5.png?alt=media&token=a6fa4b53-0752-4321-b8fa-2886386ba1c4`,
+			image: `/img/tentang/image5.9c16f982.webp`,
 			href: '/tentang/lima-pusaka/melepaskan-makhluk-hidup'
 		},
 		{
 			title: 'Membaca Bai Hua Fo Fa',
 			description:
 				'BHFF adalah ajaran Buddhis mendalam yang disajikan dari bahasa sehari-hari agar semua makhluk yang berkarma bisa membina diri di zaman akhir Dharma ini untuk memahami kebenaran akan duniawi ini dan terbebas dari 6 alam reinkarnasi.',
-			image: `${IMG}image6.png?alt=media&token=8c71ab9b-52c7-4785-bcbe-15f714a05c1b`,
+			image: `/img/tentang/image6.7834a5ae.webp`,
 			href: '/tentang/lima-pusaka/membaca-bai-hua-fo-fa'
 		},
 		{
 			title: 'Pertobatan Agung',
 			description:
 				'Kehidupan manusia tidak bisa terlepas dari Pertobatan. Terlalu banyak kesalahan yang telah kita lakukan, hanya dengan bertobat setulus hati baru bisa menghilangkan karma buruk di dalam hati dan penyesalan.',
-			image: `${IMG}image7.png?alt=media&token=22f42218-523d-4450-9875-cba0144c16e6`,
+			image: `/img/tentang/image7.21d50849.webp`,
 			href: '/tentang/lima-pusaka/pertobatan-agung'
 		}
 	];
@@ -60,7 +60,7 @@
 			</a>
 		</div>
 		<div class="relative flex justify-center overflow-hidden">
-			<img src="{IMG}image1.png?alt=media&token=c5343a10-a496-4db8-b3dc-2cf22a13b19b" alt="Xin Ling Fa Men" loading="lazy" class="w-full" />
+			<img {...imgAttrs('/img/tentang/image1.2f609c39.webp')} src="/img/tentang/image1.2f609c39.webp" alt="Xin Ling Fa Men" loading="eager" class="w-full" fetchpriority="high" />
 		</div>
 	</div>
 
@@ -75,7 +75,7 @@
 			</a>
 		</div>
 		<div class="relative overflow-hidden">
-			<img src="{IMG}image2.png?alt=media&token=c86c2712-00e9-45ff-9052-54a2a1ae8cbc" alt="Master Lu Jun Hong" loading="lazy" class="w-full" />
+			<img {...imgAttrs('/img/tentang/image2.44a79dfe.webp')} src="/img/tentang/image2.44a79dfe.webp" alt="Master Lu Jun Hong" loading="lazy" class="w-full" />
 		</div>
 	</div>
 
@@ -91,7 +91,7 @@
 					</a>
 				</div>
 				<div class="relative overflow-hidden">
-					<img src={item.image} alt={item.title} loading="lazy" class="w-full" />
+					<img {...imgAttrs(item.image)} src={item.image} alt={item.title} loading="lazy" class="w-full" />
 				</div>
 			{/snippet}
 		</Carousel>
@@ -107,7 +107,7 @@
 				{/each}
 			</div>
 			<button onclick={() => carousel?.next()} class="p-2" aria-label="Slide berikutnya">
-				<IconArrowRight class="h-6 w-6 text-gray-800 dark:text-white" />
+				<IconArrowRight class="inline-block h-6 w-6 align-baseline text-gray-800 dark:text-white" />
 			</button>
 		</div>
 	</div>

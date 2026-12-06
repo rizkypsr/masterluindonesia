@@ -1,6 +1,8 @@
 <script lang="ts" module>
 	// Last tab, kept while the user visits other pages (Nuxt kept each tab alive with <KeepAlive>).
 	let lastTab = 'terbaru';
+	// Its scroll offset too, restored when the user comes back (KeepAlive kept the scrolled tab).
+	let lastScroll = 0;
 </script>
 
 <script lang="ts">
@@ -50,7 +52,12 @@
 		scrollTabIntoView(index);
 	}
 
-	onMount(() => scrollTabIntoView(tabs.findIndex((t) => t.id === active), false));
+	onMount(() => {
+		scrollTabIntoView(tabs.findIndex((t) => t.id === active), false);
+		if (active === lastTab && lastScroll) requestAnimationFrame(() => content?.scrollTo({ top: lastScroll }));
+		else lastScroll = 0;
+		lastTab = active;
+	});
 
 	function search(e: SubmitEvent) {
 		e.preventDefault();
@@ -100,7 +107,7 @@
 		</div>
 	</div>
 
-	<div bind:this={content} role="tabpanel" class="flex-1 overflow-y-auto">
+	<div bind:this={content} onscroll={() => (lastScroll = content!.scrollTop)} role="tabpanel" class="flex-1 overflow-y-auto">
 		{#key active}
 			<Active />
 		{/key}

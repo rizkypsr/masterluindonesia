@@ -12,6 +12,8 @@
 		loop = false,
 		autoplay = 0,
 		index = $bindable(0),
+		indicators = false,
+		onselect,
 		class: className = ''
 	}: {
 		items: T[];
@@ -24,6 +26,10 @@
 		/** Auto-advance every N ms (0 = off). Pauses while the user touches the carousel. */
 		autoplay?: number;
 		index?: number;
+		/** Dots under the slides (Nuxt UI `indicators`). */
+		indicators?: boolean;
+		/** Called with the new slide index when it changes (Nuxt UI `@select`). */
+		onselect?: (index: number) => void;
 		class?: string;
 	} = $props();
 
@@ -47,9 +53,15 @@
 		return best;
 	}
 
+	// Slide a smooth scroll is heading to: clicks during the animation step on from it (Embla
+	// queues the target the same way), instead of from the slide still nearest the centre.
+	let target: number | null = null;
+
 	function go(raw: number, smooth = true) {
 		const s = slides()[raw];
-		if (el && s) el.scrollTo({ left: leftOf(s), behavior: smooth ? 'smooth' : 'instant' });
+		if (!el || !s) return;
+		target = smooth ? raw : null;
+		el.scrollTo({ left: leftOf(s), behavior: smooth ? 'smooth' : 'instant' });
 	}
 
 	export function scrollTo(i: number) {
@@ -58,14 +70,14 @@
 	export function next() {
 		const n = items.length;
 		if (!n) return;
-		const cur = nearest();
+		const cur = target ?? nearest();
 		if (copies === 3) go(cur + 1);
 		else go(cur + 1 < n ? cur + 1 : loop ? 0 : cur);
 	}
 	export function prev() {
 		const n = items.length;
 		if (!n) return;
-		const cur = nearest();
+		const cur = target ?? nearest();
 		if (copies === 3) go(cur - 1);
 		else go(cur > 0 ? cur - 1 : loop ? n - 1 : cur);
 	}
@@ -74,9 +86,14 @@
 	function onscroll() {
 		const n = items.length;
 		if (!n) return;
-		index = nearest() % n;
+		const i = nearest() % n;
+		if (i !== index) {
+			index = i;
+			onselect?.(i);
+		}
 		clearTimeout(settle);
 		settle = setTimeout(() => {
+			target = null;
 			const cur = nearest();
 			if (copies === 3 && (cur < n || cur >= 2 * n)) go((cur % n) + n, false);
 		}, 150);
@@ -97,6 +114,7 @@
 	});
 </script>
 
+<div class={indicators ? 'relative' : 'contents'}>
 <div
 	bind:this={el}
 	role="group"
@@ -114,4 +132,12 @@
 			{@render slide(item, i % Math.max(items.length, 1))}
 		</div>
 	{/each}
+</div>
+{#if indicators && items.length > 1}
+	<div class="absolute inset-x-0 -bottom-7 flex flex-wrap items-center justify-center gap-3">
+		{#each items as _, i (i)}
+			<button onclick={() => scrollTo(i)} aria-label="Ke slide {i + 1}" class="size-2 rounded-full {index === i ? 'bg-gray-900 dark:bg-white' : 'bg-gray-200 dark:bg-gray-700'}"></button>
+		{/each}
+	</div>
+{/if}
 </div>
