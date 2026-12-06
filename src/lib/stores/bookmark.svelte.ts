@@ -86,7 +86,7 @@ class BookmarkStore {
 
 	async save() {
 		const draft = this.#draft;
-		if (!draft || !this.title.trim()) return;
+		if (this.isLoading || !draft || !this.title.trim()) return;
 		this.isLoading = true;
 		try {
 			const body: Record<string, unknown> = { title: this.title, type: draft.type };

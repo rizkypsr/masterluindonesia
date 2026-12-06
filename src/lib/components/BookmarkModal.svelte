@@ -15,7 +15,7 @@
 	}
 
 	async function createFolder() {
-		if (!newFolderName.trim()) return;
+		if (creating || !newFolderName.trim()) return;
 		creating = true;
 		try {
 			await bookmarks.createFolder(newFolderName);

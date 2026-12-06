@@ -7,9 +7,7 @@
 	import { goBack } from '#lib/stores/nav.svelte.js';
 
 	const titles: Record<string, string> = {
-		bookmark: 'Bookmark',
 		chatbot: 'Chatbot',
-		'ai-voice-guide': 'Panduan Suara AI',
 		saldo: 'Saldo Deposit',
 		'chat-faq-manager': 'Chat FAQ',
 		'chat-admin-queue': 'Antrian Jawaban',

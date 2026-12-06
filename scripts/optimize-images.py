@@ -13,6 +13,7 @@ Width and height of every file go to src/lib/data/image-sizes.json; imgAttrs() r
 Re-run it after adding pictures by Firebase URL. Needs vips, magick and gif2webp (Homebrew:
 `brew install vips imagemagick webp`).
 Usage: python3 -I scripts/optimize-images.py
+(python.org Python without CA certificates: prefix SSL_CERT_FILE=/etc/ssl/cert.pem)
 """
 import hashlib
 import json

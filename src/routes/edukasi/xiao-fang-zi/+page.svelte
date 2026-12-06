@@ -4,7 +4,7 @@
 	import EdukasiPage from '#lib/components/edukasi/EdukasiPage.svelte';
 	import Card from '#lib/components/edukasi/Card.svelte';
 	import Accordion from '#lib/components/edukasi/Accordion.svelte';
-	import Modal from '#lib/components/edukasi/Modal.svelte';
+	import Modal from '#lib/components/Modal.svelte';
 	import Carousel from '#lib/components/home/Carousel.svelte';
 	import IconArrowLeft from '~icons/mdi/arrow-left';
 	import IconArrowRight from '~icons/mdi/arrow-right';
