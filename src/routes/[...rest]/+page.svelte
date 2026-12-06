@@ -12,9 +12,13 @@
 		'ai-voice-guide': 'Panduan Suara AI',
 		saldo: 'Saldo Deposit',
 		'chat-faq-manager': 'Chat FAQ',
-		'chat-admin-queue': 'Antrian Jawaban'
+		'chat-admin-queue': 'Antrian Jawaban',
+		search: 'Pencarian'
 	};
-	const title = $derived(titles[page.params.rest ?? '']);
+	// Pages linked from the Beranda tabs (Paritta, Edukasi, Tentang), by first path segment.
+	const sections: Record<string, string> = { paritta: 'Paritta', edukasi: 'Edukasi', tentang: 'Tentang' };
+	const rest = $derived(page.params.rest ?? '');
+	const title = $derived(titles[rest] ?? (rest.includes('/') ? sections[rest.split('/')[0]] : undefined));
 </script>
 
 {#if title}

@@ -1,0 +1,20 @@
+// Paritta list of the Beranda tab (titles and links from the Nuxt app's assets/json/paritta.json).
+export const parittas = [
+	{ title: "Jing Kou Ye Zhen Yan", href: "/paritta/jing-kou-ye-zhen-yan" },
+	{ title: "Da Bei Zhou", href: "/paritta/da-bei-zhou" },
+	{ title: "Xin Jing", href: "/paritta/xin-jing" },
+	{ title: "Li Fo Da Chan Hui Wen", href: "/paritta/li-fo-da-chan-hui-wen" },
+	{ title: "Wang Sheng Jing Tu Shen Zhou", href: "/paritta/wang-shen-jing-tu-shen-zhou" },
+	{ title: "Zhun Ti Shen Zhou", href: "/paritta/zhun-ti-shen-zhou" },
+	{ title: "Xiao Zai Ji Xiang Shen Zhou", href: "/paritta/xiao-zai-ji-xiang-shen-zhou" },
+	{ title: "Jie Jie Zhou", href: "/paritta/jie-jie-zhou" },
+	{ title: "Qi Fo Mie Zui Zhen Yan", href: "/paritta/qi-fo-mie-zui-zhen-yan" },
+	{ title: "Bu Que Zhen Yan", href: "/paritta/bu-que-zhen-yan" },
+	{ title: "Yao Shi Guan Ding Zhen Yan", href: "/paritta/yao-shi-guan-ding-zhen-yan" },
+	{ title: "Gong De Bao Shan Shen Zhou", href: "/paritta/gong-de-bao-shan-shen-zhou" },
+	{ title: "Da Ji Xiang Tian Nv Zhou", href: "/paritta/da-ji-xiang-tian-nv-zhou" },
+	{ title: "Ru Yi Bao Lun Wang Tuo Luo Ni", href: "/paritta/ru-yi-bao-lun-wang-tuo-luo-ni" },
+	{ title: "Sheng Wu Liang Shou Jue Ding Guang Ming Wang Tuo Luo Ni", href: "/paritta/sheng-wu-liang-shou-jue-ding-guang-ming-wang-tuo-luo-ni" },
+	{ title: "Guan Yin Ling Gan Zhen Yan", href: "/paritta/guan-yin-ling-gan-zhen-yan" },
+	{ title: "Liu Zi Zhen Yan", href: "/paritta/liu-zi-zhen-yan" },
+];

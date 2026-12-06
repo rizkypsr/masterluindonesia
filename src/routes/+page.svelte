@@ -1,37 +1,108 @@
-<script lang="ts">
-	import Seo from '#lib/components/Seo.svelte';
-	import PageHeader from '#lib/components/PageHeader.svelte';
-	import IconMusic from '~icons/mdi/music-note';
-	import IconVideo from '~icons/mdi/youtube';
-	import IconBook from '~icons/mdi/book-open-page-variant';
-	import IconBookmark from '~icons/mdi/bookmark-multiple';
-
-	const menus = [
-		{ href: '/audio', label: 'Audio', desc: 'Per timeline dan per kategori, dengan transkrip', icon: IconMusic, ready: true },
-		{ href: '/video', label: 'Video', desc: 'Ceramah dan seminar Dharma, dengan subtitle', icon: IconVideo, ready: true },
-		{ href: '/books', label: 'Buku', desc: 'Baca buku Master Lu, dengan pencarian dan suara', icon: IconBook, ready: true },
-		{ href: '/public-bookmarks', label: 'Bookmark Publik', desc: 'Segera hadir', icon: IconBookmark, ready: false }
-	];
+<script lang="ts" module>
+	// Last tab, kept while the user visits other pages (Nuxt kept each tab alive with <KeepAlive>).
+	let lastTab = 'terbaru';
 </script>
 
-<Seo title="Master Lu Indonesia" description="Audio tanya jawab dan Shuohua Master Lu beserta transkripnya dalam bahasa Indonesia, buku, dan materi belajar Xin Ling Fa Men." path="/" />
+<script lang="ts">
+	// Beranda, as the Nuxt index.vue: yellow header with search, then the tab bar.
+	import { onMount, tick } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import Seo from '#lib/components/Seo.svelte';
+	import TabTerbaru from '#lib/components/home/TabTerbaru.svelte';
+	import TabParitta from '#lib/components/home/TabParitta.svelte';
+	import TabUnduh from '#lib/components/home/TabUnduh.svelte';
+	import TabEdukasi from '#lib/components/home/TabEdukasi.svelte';
+	import TabTentang from '#lib/components/home/TabTentang.svelte';
+	import TabContact from '#lib/components/home/TabContact.svelte';
+	import IconSearch from '~icons/mdi/magnify';
 
-<div class="flex h-full flex-col bg-gray-50 dark:bg-gray-900">
-	<PageHeader title="Master Lu Indonesia" />
-	<div class="flex-1 space-y-3 overflow-y-auto p-4">
-		{#each menus as m (m.href)}
-			<a
-				href={m.href}
-				class="flex items-center gap-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5 transition-colors hover:bg-gray-50 dark:bg-gray-800 dark:ring-white/10 dark:hover:bg-gray-700"
-			>
-				<div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl {m.ready ? 'bg-primary' : 'bg-gray-200 dark:bg-gray-700'}">
-					<m.icon class="h-7 w-7 {m.ready ? 'text-black' : 'text-gray-500 dark:text-gray-400'}" />
-				</div>
-				<div class="min-w-0">
-					<p class="text-lg font-semibold text-black dark:text-white">{m.label}</p>
-					<p class="text-sm text-gray-500 dark:text-gray-400">{m.desc}</p>
-				</div>
-			</a>
-		{/each}
+	const tabs = [
+		{ id: 'terbaru', label: 'Terbaru', component: TabTerbaru },
+		{ id: 'paritta', label: 'Paritta', component: TabParitta },
+		{ id: 'unduh', label: 'Unduh', component: TabUnduh },
+		{ id: 'edukasi', label: 'Edukasi', component: TabEdukasi },
+		{ id: 'tentang', label: 'Tentang', component: TabTentang },
+		{ id: 'contact', label: 'Contact', component: TabContact }
+	];
+
+	const fromUrl = page.url.searchParams.get('tab');
+	let active = $state(tabs.some((t) => t.id === fromUrl) ? fromUrl! : lastTab);
+	let keyword = $state('');
+	let tabBar = $state<HTMLDivElement>();
+	let content = $state<HTMLDivElement>();
+	const tabEls = $state<HTMLButtonElement[]>([]);
+	const Active = $derived(tabs.find((t) => t.id === active)!.component);
+
+	// Scroll the tab bar so the chosen tab sits second from the left (Nuxt scrollTabToPreferredPosition).
+	function scrollTabIntoView(index: number, smooth = true) {
+		const tab = tabEls[index];
+		if (!tabBar || !tab) return;
+		const max = tabBar.scrollWidth - tabBar.clientWidth;
+		const left = Math.min(Math.max(0, tab.offsetLeft - tab.offsetWidth - 8), max);
+		tabBar.scrollTo({ left, behavior: smooth ? 'smooth' : 'instant' });
+	}
+
+	async function select(id: string, index: number) {
+		if (active !== id) content?.scrollTo({ top: 0 });
+		active = lastTab = id;
+		await tick();
+		scrollTabIntoView(index);
+	}
+
+	onMount(() => scrollTabIntoView(tabs.findIndex((t) => t.id === active), false));
+
+	function search(e: SubmitEvent) {
+		e.preventDefault();
+		const q = keyword.trim();
+		if (q) goto(`/search?q=${encodeURIComponent(q)}`);
+	}
+</script>
+
+<Seo
+	title="Master Lu Indonesia"
+	description="Audio tanya jawab dan Shuohua Master Lu beserta transkripnya dalam bahasa Indonesia, buku, paritta, dan materi belajar Xin Ling Fa Men."
+	path="/"
+/>
+
+<div class="flex h-full flex-col overflow-hidden bg-white dark:bg-gray-900">
+	<div class="shrink-0 bg-linear-to-r from-yellow-400 via-yellow-300 to-yellow-500 px-4 pt-6 pb-4 shadow-md dark:from-gray-800 dark:via-gray-700 dark:to-gray-800">
+		<h1 class="mb-2 font-semibold text-black dark:text-white">Apa yang ingin kamu pelajari?</h1>
+		<form onsubmit={search} role="search" class="flex items-center rounded-lg bg-white px-4 py-3 dark:bg-gray-700">
+			<IconSearch class="mr-2 h-5 w-5 text-black dark:text-gray-300" />
+			<input
+				bind:value={keyword}
+				type="search"
+				enterkeyhint="search"
+				placeholder="Keyword"
+				aria-label="Cari"
+				class="flex-1 bg-transparent text-gray-600 outline-none placeholder:text-gray-400 dark:text-white dark:placeholder:text-gray-500"
+			/>
+		</form>
+	</div>
+
+	<div class="shrink-0 bg-white shadow-md dark:bg-gray-800">
+		<div bind:this={tabBar} role="tablist" class="scrollbar-hide relative flex overflow-x-auto">
+			{#each tabs as tab, i (tab.id)}
+				<button
+					bind:this={tabEls[i]}
+					role="tab"
+					aria-selected={active === tab.id}
+					onclick={() => select(tab.id, i)}
+					class="relative shrink-0 px-4 py-3 text-lg font-medium whitespace-nowrap transition-colors {active === tab.id ? 'text-black dark:text-white' : 'text-gray-500 dark:text-gray-400'}"
+				>
+					{tab.label}
+					{#if active === tab.id}
+						<span class="absolute right-4 bottom-0 left-4 h-0.5 rounded-full bg-black dark:bg-white"></span>
+					{/if}
+				</button>
+			{/each}
+		</div>
+	</div>
+
+	<div bind:this={content} role="tabpanel" class="flex-1 overflow-y-auto">
+		{#key active}
+			<Active />
+		{/key}
 	</div>
 </div>
