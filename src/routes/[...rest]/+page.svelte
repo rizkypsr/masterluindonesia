@@ -8,7 +8,6 @@
 
 	const titles: Record<string, string> = {
 		chatbot: 'Chatbot',
-		saldo: 'Saldo Deposit',
 		'chat-faq-manager': 'Chat FAQ',
 		'chat-admin-queue': 'Antrian Jawaban',
 		search: 'Pencarian'
