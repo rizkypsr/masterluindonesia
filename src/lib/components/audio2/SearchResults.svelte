@@ -13,8 +13,9 @@
 		keyword,
 		loading,
 		failed = false,
+		hint = '',
 		onretry
-	}: { items: SearchItem[]; keyword: string; loading: boolean; failed?: boolean; onretry?: () => void } = $props();
+	}: { items: SearchItem[]; keyword: string; loading: boolean; failed?: boolean; hint?: string; onretry?: () => void } = $props();
 
 	let open = $state(new Set<string>());
 	const key = (i: SearchItem) => `${i.type}-${i.header_id}-${i.id}-${i.timestamp || ''}`;
@@ -33,9 +34,10 @@
 {#if loading}
 	<div class="flex justify-center py-8"><IconSpinner class="h-8 w-8 text-gray-500 dark:text-gray-400" /></div>
 {:else if failed}
-	<div class="py-8 text-center">
-		<p class="text-gray-500 dark:text-gray-400">Pencarian gagal</p>
-		{#if onretry}<button onclick={onretry} class="mt-3 rounded-full bg-primary px-4 py-2 font-medium text-black">Coba lagi</button>{/if}
+	<div class="py-8 text-center" role="alert">
+		<p class="font-medium text-black dark:text-white">Pencarian gagal</p>
+		{#if hint}<p class="mx-auto mt-1 max-w-xs text-sm text-gray-500 dark:text-gray-400">{hint}</p>{/if}
+		{#if onretry}<button onclick={onretry} class="mt-3 min-h-11 rounded-full bg-primary px-5 py-2 font-medium text-black">Coba lagi</button>{/if}
 	</div>
 {:else if items.length > 0}
 	<div class="space-y-3">
@@ -73,5 +75,8 @@
 		{/each}
 	</div>
 {:else}
-	<p class="py-8 text-center text-gray-500 dark:text-gray-400">Tidak ada hasil ditemukan</p>
+	<div class="py-8 text-center">
+		<p class="font-medium text-black dark:text-white">Tidak ada hasil untuk "{keyword}"</p>
+		<p class="mx-auto mt-1 max-w-xs text-sm text-gray-500 dark:text-gray-400">Coba kata lain yang lebih umum, atau periksa ejaannya.</p>
+	</div>
 {/if}

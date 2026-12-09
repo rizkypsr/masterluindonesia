@@ -5,21 +5,24 @@
 	import { page } from '$app/state';
 	import { fetchCategories, fetchCategoryMonth, fetchTimelineMonth } from '#lib/api/audio2.js';
 	import { searchAudio } from '#lib/api/search.js';
-	import PageHeader from '#lib/components/PageHeader.svelte';
 	import ShowAllToggle from '#lib/components/ShowAllToggle.svelte';
 	import EpisodeList from '#lib/components/audio2/EpisodeList.svelte';
 	import SearchResults from '#lib/components/audio2/SearchResults.svelte';
-	import { audio2List as s, type Audio2View } from '#lib/stores/audio2.svelte.js';
+	import { audio2List as s, loadAudio2Prefs, setAudio2Pref, type Audio2View } from '#lib/stores/audio2.svelte.js';
 	import { shareLink } from '#lib/stores/ui.svelte.js';
 	import type { Audio2Category, Audio2MonthPage, Audio2TimelineEpisode } from '#lib/types/audio2.js';
 	import type { SearchItem } from '#lib/types/search.js';
 	import {
 		audio2MonthLabel,
 		audio2YearLabel,
+		audio2ErrorHint,
 		periodLabel
 	} from '#lib/utils/audio2.js';
 	import IconShare from '~icons/mdi/share-variant';
 	import IconClose from '~icons/mdi/close';
+	import IconTune from '~icons/mdi/tune-variant';
+	import IconAlert from '~icons/mdi/alert-circle-outline';
+	import IconChevronUp from '~icons/mdi/chevron-up';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -47,39 +50,43 @@
 		}
 	}
 
-	// ---------------- Collapsing filters (floating SliverAppBar) ----------------
+	// ---------------- Folding filters ----------------
+	// Open: the full filter panel. Folded: gone, summed up under the "Audio" title; the tune button opens
+	// it again. Scrolling the list down folds it; "Perkecil" folds it and is remembered.
 	let filtersEl = $state<HTMLElement | null>(null);
-	// Start at the default view's height (measured, 412 px wide) so the prerendered list does not shift
-	// down once the real height is measured (CLS).
-	let filtersHeight = $state(128);
-	// How far the filters are slid up (0 = shown, filtersHeight = gone). Follows the scroll, never more
-	// than the scroll position (so no gap opens above the list), and snaps when scrolling stops.
-	let filtersOffset = $state(0);
-	let filtersSnapping = $state(false);
 	let lastScrollTop = 0;
-	let snapTimer: ReturnType<typeof setTimeout> | undefined;
 
 	function onListScroll(e: Event) {
-		const el = e.currentTarget as HTMLElement;
-		const top = Math.max(0, el.scrollTop);
-		const delta = top - lastScrollTop;
+		const top = Math.max(0, (e.currentTarget as HTMLElement).scrollTop);
+		const down = top > lastScrollTop;
 		lastScrollTop = top;
-		const h = filtersHeight;
-		// Keep them while typing in a search box (the keyboard scrolls the list).
+		// Keep them while typing in the search box (the keyboard scrolls the list).
 		const typing = filtersEl?.contains(document.activeElement) ?? false;
-		filtersSnapping = false;
-		filtersOffset = typing ? 0 : Math.min(top, h, Math.max(0, filtersOffset + delta));
-		clearTimeout(snapTimer);
-		snapTimer = setTimeout(() => {
-			const off = filtersOffset;
-			if (off <= 0 || off >= h) return;
-			filtersSnapping = true;
-			// Hide fully only when the list is scrolled past them; else show them again.
-			if (off > h / 2 && top >= h) filtersOffset = h;
-			else if (top < h) el.scrollTo({ top: off > h / 2 ? h : 0, behavior: 'smooth' });
-			else filtersOffset = 0;
-		}, 140);
+		if (down && top > 24 && !s.filtersCollapsed && !typing) s.filtersCollapsed = true;
 	}
+
+	function collapseFilters() {
+		s.filtersCollapsed = true;
+		setAudio2Pref('filtersCollapsed', true);
+	}
+
+	async function openFilters() {
+		s.filtersCollapsed = false;
+		setAudio2Pref('filtersCollapsed', false);
+		await tick();
+		revealSelectedChips();
+	}
+
+	const filterSummary = $derived.by(() => {
+		const [year, month] = s.view === 'timeline' ? [s.tlYear, s.tlMonth] : [s.year, s.month];
+		return [
+			s.view === 'timeline' ? 'Timeline' : selectedCategory?.title,
+			year === undefined ? '' : audio2YearLabel(year),
+			month === undefined ? '' : audio2MonthLabel(month)
+		]
+			.filter(Boolean)
+			.join(' · ');
+	});
 
 	/** Bring the selected chip of each horizontal chip row into view (e.g. 2012 / Maret from a link). */
 	function revealSelectedChips() {
@@ -99,9 +106,11 @@
 	let categories = $state<Audio2Category[]>([]);
 	let categoriesPending = $state(false);
 	let categoriesFailed = $state(false);
+	let categoriesHint = $state('');
 	let catPage = $state<Audio2MonthPage | null>(null);
 	let episodesPending = $state(false);
 	let episodesFailed = $state(false);
+	let episodesHint = $state('');
 
 	const selectedCategory = $derived(categories.find((c) => c.id === s.categoryId) ?? null);
 	const yearGroups = $derived(catPage?.years ?? []);
@@ -125,6 +134,7 @@
 		} catch (e) {
 			console.error('Failed to load Audio 2 categories', e);
 			categoriesFailed = categories.length === 0;
+			categoriesHint = audio2ErrorHint(e);
 		} finally {
 			categoriesPending = false;
 		}
@@ -155,7 +165,10 @@
 			s.month = data.years.length > 0 ? data.month : undefined;
 		} catch (e) {
 			// Keep the year / month chips of the page on screen, so another one can be picked.
-			if (req === episodesRequest) episodesFailed = true;
+			if (req === episodesRequest) {
+				episodesFailed = true;
+				episodesHint = audio2ErrorHint(e);
+			}
 			console.error('Failed to load Audio 2 episodes', e);
 		} finally {
 			if (req === episodesRequest) episodesPending = false;
@@ -189,6 +202,7 @@
 	let tlPage = $state<Audio2MonthPage<Audio2TimelineEpisode> | null>(null);
 	let timelinePending = $state(false);
 	let timelineFailed = $state(false);
+	let timelineHint = $state('');
 	const timelineYears = $derived(tlPage?.years ?? []);
 	const timelineMonths = $derived(timelineYears.find((y) => y.year === s.tlYear)?.months ?? []);
 	const timelineEpisodes = $derived(tlPage?.episodes ?? []);
@@ -213,7 +227,11 @@
 			if (req !== timelineRequest) return;
 			applyTimeline(data);
 		} catch (e) {
-			if (req === timelineRequest && !silent) timelineFailed = true; // a failed silent refresh keeps the list as is
+			// A failed silent refresh keeps the list as is.
+			if (req === timelineRequest && !silent) {
+				timelineFailed = true;
+				timelineHint = audio2ErrorHint(e);
+			}
 			console.error('Failed to load Audio 2 timeline', e);
 		} finally {
 			if (req === timelineRequest) timelinePending = false;
@@ -238,7 +256,6 @@
 	function setView(v: Audio2View) {
 		if (s.view === v) return;
 		s.view = v;
-		filtersOffset = 0;
 		clearSearch();
 		// Reload a view when it was never loaded or the eye toggle changed meanwhile.
 		if (v === 'category') {
@@ -274,6 +291,7 @@
 	}
 
 	onMount(async () => {
+		loadAudio2Prefs(); // saved "Perkecil" choice (after hydration: the prerendered page has the filters open)
 		await loadCategories();
 		if (s.view === 'category') loadEpisodes();
 		else loadTimeline(preloaded);
@@ -285,6 +303,7 @@
 	let hasSearched = $state(false);
 	let isSearching = $state(false);
 	let searchFailed = $state(false);
+	let searchHint = $state('');
 	let searchResults = $state<SearchItem[]>([]);
 	let searchRequest = 0;
 
@@ -309,7 +328,10 @@
 			if (req === searchRequest) searchResults = found;
 		} catch (e) {
 			console.error('Audio 2 scoped search failed', e);
-			if (req === searchRequest) searchFailed = true;
+			if (req === searchRequest) {
+				searchFailed = true;
+				searchHint = audio2ErrorHint(e);
+			}
 		} finally {
 			if (req === searchRequest) isSearching = false;
 		}
@@ -335,36 +357,34 @@
 		shareLink('Audio', `${location.origin}/audio?${params}`);
 	}
 
-	const chipBig = (on: boolean) =>
-		`shrink-0 rounded-full px-4 py-2 text-lg font-medium transition-colors ${
-			on ? 'bg-primary text-black dark:bg-yellow-500' : 'bg-primary/40 text-black dark:bg-gray-700 dark:text-gray-300'
+	const chip = (on: boolean) =>
+		`flex h-11 shrink-0 items-center rounded-full px-4 text-[15px] transition-colors ${
+			on ? 'bg-primary font-medium text-black dark:bg-yellow-500' : 'bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
 		}`;
-	const chipSmall = (on: boolean) =>
-		`shrink-0 rounded-full px-4 py-1.5 text-lg font-medium transition-colors ${
-			on
-				? 'bg-primary text-black dark:bg-yellow-500'
-				: 'border border-gray-300 bg-white text-black dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300'
-		}`;
+	const label = 'px-4 pt-3 pb-1.5 text-[13px] text-gray-500 dark:text-gray-400';
+	const chipRow = 'scrollbar-hide flex gap-2 overflow-x-auto px-4';
+	const headBtn = 'relative flex h-11 w-11 items-center justify-center rounded-xl text-black hover:bg-gray-100 dark:text-white dark:hover:bg-gray-700';
 </script>
 
 <Seo title="Audio Master Lu dengan transkrip" description="Dengarkan audio Tanya Jawab, Shuohua, dan Totem Master Lu per tahun atau per kategori, lengkap dengan transkrip bahasa Indonesia per penelepon." path="/audio" />
 
 {#snippet searchBox()}
 	{#if canSearch}
-		<div class="flex items-center gap-3 pb-3">
+		<div class="flex items-center gap-2 px-4 pt-3">
 			<input
 				bind:value={searchQuery}
 				type="text"
 				enterkeyhint="search"
 				placeholder={searchPlaceholder}
-				class="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2 text-lg text-black focus:border-primary focus:outline-none dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+				aria-label={searchPlaceholder}
+				class="h-11 min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-4 text-black focus:border-primary focus:outline-none dark:border-gray-600 dark:bg-gray-800 dark:text-white"
 				onkeyup={(e) => e.key === 'Enter' && runSearch()}
 			/>
 			{#if searchQuery.trim()}
-				<button onclick={runSearch} class="rounded bg-primary px-3 py-2 font-medium text-black hover:bg-primary/90">Cari</button>
+				<button onclick={runSearch} class="h-11 rounded-xl bg-primary px-4 font-medium text-black hover:bg-primary/90 dark:bg-yellow-500">Cari</button>
 			{/if}
 			{#if hasSearched}
-				<button aria-label="Tutup pencarian" onclick={clearSearch} class="rounded p-2 hover:bg-gray-100 dark:hover:bg-gray-700">
+				<button aria-label="Tutup pencarian" onclick={clearSearch} class="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700">
 					<IconClose class="h-6 w-6 text-black dark:text-white" />
 				</button>
 			{/if}
@@ -383,157 +403,158 @@
 	</div>
 {/snippet}
 
-{#snippet errorState(text: string, retry: () => void)}
-	<div class="px-4 py-10 text-center">
-		<p class="text-lg text-gray-500 dark:text-gray-400">{text}</p>
-		<button onclick={retry} class="mt-3 rounded-full bg-primary px-4 py-2 font-medium text-black">Coba lagi</button>
+{#snippet errorState(text: string, hint: string, retry: () => void)}
+	<div class="px-6 py-10 text-center" role="alert">
+		<IconAlert class="mx-auto mb-2 h-10 w-10 text-gray-400 dark:text-gray-500" aria-hidden="true" />
+		<p class="text-lg font-medium text-black dark:text-white">{text}</p>
+		{#if hint}<p class="mx-auto mt-1 max-w-xs text-sm text-gray-500 dark:text-gray-400">{hint}</p>{/if}
+		<button onclick={retry} class="mt-4 min-h-11 rounded-full bg-primary px-5 py-2 font-medium text-black">Coba lagi</button>
 	</div>
 {/snippet}
 
 {#snippet skeleton(n: number)}
-	<div class="space-y-3">
+	<div class="space-y-3 px-4 pt-3">
 		{#each { length: n } as _, i (i)}
-			<div class="h-16 animate-pulse rounded-2xl bg-gray-200 dark:bg-gray-700"></div>
+			<div class="h-14 animate-pulse rounded-xl bg-gray-200 dark:bg-gray-700"></div>
 		{/each}
 	</div>
 {/snippet}
 
-<div class="flex h-full flex-col overflow-hidden bg-gray-50 dark:bg-gray-900">
-	<PageHeader title="Audio">
-		{#snippet actions()}
-			<button aria-label="Bagikan" onclick={shareView} class="rounded p-1 hover:bg-gray-100 dark:hover:bg-gray-700">
-				<IconShare class="h-6 w-6 text-black dark:text-white" />
+{#snippet yearMonthChips(years: { year: number | null }[], year: number | null | undefined, onyear: (y: number | null) => void, months: { month: number | null }[], month: number | null | undefined, onmonth: (m: number | null) => void)}
+	{#if years.length > 0}
+		<p class={label}>Tahun</p>
+		<div data-chips class={chipRow}>
+			{#each years as y (String(y.year))}
+				<button onclick={() => onyear(y.year)} aria-pressed={year === y.year} class={chip(year === y.year)}>{audio2YearLabel(y.year)}</button>
+			{/each}
+		</div>
+	{/if}
+	{#if months.length > 1 || (months[0] && months[0].month != null)}
+		<p class={label}>Bulan</p>
+		<div data-chips class={chipRow}>
+			{#each months as m (String(m.month))}
+				<button onclick={() => onmonth(m.month)} aria-pressed={month === m.month} class={chip(month === m.month)}>{audio2MonthLabel(m.month)}</button>
+			{/each}
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet listHead(period: string, count: number)}
+	<div class="flex items-baseline justify-between px-4 pt-4 pb-1.5 text-sm text-gray-500 dark:text-gray-400">
+		<span class="text-[15px] font-medium text-black dark:text-white">{period}</span>
+		<span>{count} episode{s.showAll ? '' : ' dengan transkrip'}</span>
+	</div>
+{/snippet}
+
+<div class="flex h-full flex-col overflow-hidden bg-white dark:bg-gray-900">
+	<header class="relative z-20 flex min-h-14 shrink-0 items-center gap-1 bg-white py-1.5 pr-2 pl-4 shadow-sm dark:bg-gray-800">
+		<div class="min-w-0 flex-1 leading-tight">
+			<h1 class="text-xl font-semibold text-black dark:text-white">Audio</h1>
+			{#if s.filtersCollapsed && filterSummary}
+				<p class="truncate text-[13px] text-gray-500 dark:text-gray-400">{filterSummary}</p>
+			{/if}
+		</div>
+		{#if s.filtersCollapsed}
+			<button aria-label="Buka filter" aria-expanded="false" aria-controls="audio-filters" onclick={openFilters} class={headBtn}>
+				<IconTune class="h-6 w-6" />
+				<span class="absolute top-2 right-2 h-2 w-2 rounded-full bg-primary dark:bg-yellow-400" aria-hidden="true"></span>
 			</button>
-		{/snippet}
-	</PageHeader>
+		{/if}
+		<button aria-label="Bagikan" onclick={shareView} class={headBtn}>
+			<IconShare class="h-6 w-6" />
+		</button>
+	</header>
 
-	<div class="relative min-h-0 flex-1 overflow-hidden">
-		<!-- Filters float over the list: they slide away while scrolling down and come back on any scroll up. -->
-		<div
-			bind:this={filtersEl}
-			bind:offsetHeight={filtersHeight}
-			class="absolute inset-x-0 top-0 z-10 bg-gray-50 px-4 pt-3 pb-1 dark:bg-gray-900
-				{filtersSnapping ? 'transition-transform duration-200 ease-out' : ''}
-				{filtersOffset >= filtersHeight ? '' : 'shadow-[0_6px_6px_-6px_rgba(0,0,0,0.12)]'}"
-			style:transform="translateY(-{filtersOffset}px)"
-		>
-			<div class="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-gray-200 p-1 dark:bg-gray-800">
-				{#each views as v (v.value)}
-					<button
-						onclick={() => setView(v.value)}
-						aria-pressed={s.view === v.value}
-						class="h-10 rounded-lg text-lg font-medium transition-colors {s.view === v.value
-							? 'bg-primary text-black dark:bg-yellow-500'
-							: 'text-black dark:text-gray-200'}"
-					>
-						{v.label}
-					</button>
-				{/each}
-			</div>
-
-			{#if s.view === 'category'}
-				<!-- Per kategori: category chips + show-all toggle, then year / month -->
-				{#if categoriesPending && categories.length === 0}
-					<div class="flex gap-2 pb-3">
-						{#each { length: 4 } as _, i (i)}
-							<div class="h-10 w-24 shrink-0 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
-						{/each}
-					</div>
-				{:else}
-					<div class="flex items-center gap-2 pb-3">
-						<div data-chips class="scrollbar-hide flex min-w-0 flex-1 gap-2 overflow-x-auto">
-							{#each categories as cat (cat.id)}
-								<button onclick={() => selectCategory(cat.id)} aria-pressed={s.categoryId === cat.id} class={chipBig(s.categoryId === cat.id)}>
-									{cat.title}
-								</button>
-							{/each}
-						</div>
-						<ShowAllToggle bind:value={s.showAll} />
-					</div>
-				{/if}
-
-				{@render searchBox()}
-
-				{#if !hasSearched && yearGroups.length > 0}
-					<div data-chips class="scrollbar-hide flex gap-2 overflow-x-auto pb-2">
-						{#each yearGroups as y (String(y.year))}
-							<button onclick={() => selectYear(y.year)} aria-pressed={s.year === y.year} class={chipSmall(s.year === y.year)}>
-								{audio2YearLabel(y.year)}
-							</button>
-						{/each}
-					</div>
-					{#if monthGroups.length > 1 || (monthGroups[0] && monthGroups[0].month != null)}
-						<div data-chips class="scrollbar-hide flex gap-2 overflow-x-auto pb-2">
-							{#each monthGroups as m (String(m.month))}
-								<button onclick={() => selectMonth(m.month)} aria-pressed={s.month === m.month} class={chipSmall(s.month === m.month)}>
-									{audio2MonthLabel(m.month)}
-								</button>
-							{/each}
-						</div>
-					{/if}
-				{/if}
-			{:else}
-				<!-- Per timeline: year chips + show-all toggle, then month -->
-				<div class="flex items-center gap-2 pb-3">
-					<div data-chips class="scrollbar-hide flex min-w-0 flex-1 gap-2 overflow-x-auto">
-						{#each timelineYears as y (String(y.year))}
-							<button onclick={() => selectTimelineYear(y.year)} aria-pressed={s.tlYear === y.year} class={chipBig(s.tlYear === y.year)}>
-								{audio2YearLabel(y.year)}
+	<!-- Filters: open, or folded into the summary under the title -->
+	<div class="grid shrink-0 transition-[grid-template-rows] duration-200 ease-out {s.filtersCollapsed ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'}">
+		<div id="audio-filters" bind:this={filtersEl} class="min-h-0 overflow-hidden" inert={s.filtersCollapsed}>
+			<div class="pt-3">
+				<div class="mx-4 flex items-center gap-2">
+					<div class="grid flex-1 grid-cols-2 gap-1 rounded-xl bg-gray-200 p-[3px] dark:bg-gray-800">
+						{#each views as v (v.value)}
+							<button
+								onclick={() => setView(v.value)}
+								aria-pressed={s.view === v.value}
+								class="h-11 rounded-[9px] text-[15px] transition-colors {s.view === v.value
+									? 'bg-white font-medium text-black shadow-sm dark:bg-gray-100'
+									: 'text-gray-700 dark:text-gray-300'}"
+							>
+								{v.label}
 							</button>
 						{/each}
 					</div>
 					<ShowAllToggle bind:value={s.showAll} />
 				</div>
 
-				{@render searchBox()}
-
-				{#if !hasSearched && (timelineMonths.length > 1 || (timelineMonths[0] && timelineMonths[0].month != null))}
-					<div data-chips class="scrollbar-hide flex gap-2 overflow-x-auto pb-2">
-						{#each timelineMonths as m (String(m.month))}
-							<button onclick={() => selectTimelineMonth(m.month)} aria-pressed={s.tlMonth === m.month} class={chipSmall(s.tlMonth === m.month)}>
-								{audio2MonthLabel(m.month)}
-							</button>
-						{/each}
-					</div>
+				{#if s.view === 'category'}
+					<!-- Nothing to pick when the categories failed: the error below says so. -->
+					{#if !categoriesFailed}<p class={label}>Kategori</p>{/if}
+					{#if categoriesPending && categories.length === 0}
+						<div class="flex gap-2 px-4">
+							{#each { length: 4 } as _, i (i)}
+								<div class="h-11 w-24 shrink-0 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
+							{/each}
+						</div>
+					{:else}
+						<div data-chips class={chipRow}>
+							{#each categories as cat (cat.id)}
+								<button onclick={() => selectCategory(cat.id)} aria-pressed={s.categoryId === cat.id} class={chip(s.categoryId === cat.id)}>{cat.title}</button>
+							{/each}
+						</div>
+					{/if}
+					{@render searchBox()}
+					{#if !hasSearched}
+						{@render yearMonthChips(yearGroups, s.year, selectYear, monthGroups, s.month, selectMonth)}
+					{/if}
+				{:else}
+					{@render searchBox()}
+					{#if !hasSearched}
+						{@render yearMonthChips(timelineYears, s.tlYear, selectTimelineYear, timelineMonths, s.tlMonth, selectTimelineMonth)}
+					{/if}
 				{/if}
-			{/if}
-		</div>
 
-		<div class="isolate h-full overflow-y-auto px-4 pb-8" onscroll={onListScroll} style:padding-top="{filtersHeight + 16}px">
-			{#if hasSearched}
+				<button
+					onclick={collapseFilters}
+					aria-controls="audio-filters"
+					aria-expanded="true"
+					aria-label="Perkecil filter"
+					title="Perkecil filter"
+					class="mt-2.5 flex h-11 w-full items-center justify-center border-b border-gray-200 text-sm text-gray-500 dark:border-gray-800 dark:text-gray-400"
+				>
+					<IconChevronUp class="h-6 w-6" />
+				</button>
+			</div>
+		</div>
+	</div>
+
+	<div class="min-h-0 flex-1 overflow-y-auto pb-6" onscroll={onListScroll}>
+		{#if hasSearched}
+			<div class="px-4 pt-3">
 				<p class="mb-4 text-sm tracking-wide text-gray-500 uppercase dark:text-gray-400">HASIL PENCARIAN "{searchedKeyword}"</p>
-				<SearchResults items={searchResults} keyword={searchedKeyword} loading={isSearching} failed={searchFailed} onretry={runSearch} />
-			{:else if s.view === 'category'}
-				{#if categoriesFailed}
-					{@render errorState('Gagal memuat kategori', retryCategories)}
-				{:else if episodesPending}
-					{@render skeleton(4)}
-				{:else if episodesFailed}
-					{@render errorState('Gagal memuat audio', () => loadEpisodes())}
-				{:else if yearGroups.length > 0}
-					<p class="mb-3 text-sm text-gray-500 dark:text-gray-400">
-						{selectedCategory?.title} · {periodLabel(s.month, s.year)} · {visibleEpisodes.length} episode{s.showAll ? '' : ' dengan transkrip'}
-					</p>
-					{#key `cat-${s.categoryId}-${s.year}-${s.month}`}
-						<EpisodeList episodes={visibleEpisodes} />
-					{/key}
-				{:else if s.categoryId}
-					{@render emptyState(s.showAll ? 'Belum ada audio di kategori ini' : 'Belum ada audio dengan transkrip di kategori ini')}
-				{/if}
-			{:else if timelinePending}
-				{@render skeleton(5)}
-			{:else if timelineFailed}
-				{@render errorState('Gagal memuat audio', () => loadTimeline())}
-			{:else if timelineMonths.length > 0}
-				<p class="mb-3 text-sm text-gray-500 dark:text-gray-400">
-					{periodLabel(s.tlMonth, s.tlYear)} · semua kategori · {timelineEpisodes.length} episode{s.showAll ? '' : ' dengan transkrip'}
-				</p>
-				{#key `tl-${s.tlYear}-${s.tlMonth}`}
-					<EpisodeList episodes={timelineEpisodes} showCategory />
-				{/key}
-			{:else}
-				{@render emptyState(s.showAll ? 'Belum ada audio' : 'Belum ada audio dengan transkrip')}
+				<SearchResults items={searchResults} keyword={searchedKeyword} loading={isSearching} failed={searchFailed} hint={searchHint} onretry={runSearch} />
+			</div>
+		{:else if s.view === 'category'}
+			{#if categoriesFailed}
+				{@render errorState('Gagal memuat kategori', categoriesHint, retryCategories)}
+			{:else if episodesPending}
+				{@render skeleton(4)}
+			{:else if episodesFailed}
+				{@render errorState('Gagal memuat daftar audio', episodesHint, () => loadEpisodes())}
+			{:else if yearGroups.length > 0}
+				{@render listHead(periodLabel(s.month, s.year), visibleEpisodes.length)}
+				<EpisodeList episodes={visibleEpisodes} categoryTitle={selectedCategory?.title ?? ''} />
+			{:else if s.categoryId}
+				{@render emptyState(s.showAll ? 'Belum ada audio di kategori ini' : 'Belum ada audio dengan transkrip di kategori ini')}
 			{/if}
-		</div>
+		{:else if timelinePending}
+			{@render skeleton(5)}
+		{:else if timelineFailed}
+			{@render errorState('Gagal memuat daftar audio', timelineHint, () => loadTimeline())}
+		{:else if timelineMonths.length > 0}
+			{@render listHead(periodLabel(s.tlMonth, s.tlYear), timelineEpisodes.length)}
+			<EpisodeList episodes={timelineEpisodes} />
+		{:else}
+			{@render emptyState(s.showAll ? 'Belum ada audio' : 'Belum ada audio dengan transkrip')}
+		{/if}
 	</div>
 </div>

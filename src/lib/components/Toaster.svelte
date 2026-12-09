@@ -15,7 +15,14 @@
 			{:else}
 				<IconInfo class="h-5 w-5 shrink-0 text-gold-ink dark:text-yellow-400" />
 			{/if}
-			<span class="text-base">{t.title}</span>
+			{#if t.description}
+				<div class="min-w-0">
+					<p class="text-base">{t.title}</p>
+					<p class="mt-0.5 text-sm text-gray-600 dark:text-gray-400">{t.description}</p>
+				</div>
+			{:else}
+				<span class="text-base">{t.title}</span>
+			{/if}
 		</div>
 	{/each}
 </div>

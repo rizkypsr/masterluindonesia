@@ -9,6 +9,8 @@
 	import { applyHistoryRetention } from '#lib/api/history.js';
 	import { afterNavigate } from '$app/navigation';
 	import { trackNavigation } from '#lib/stores/nav.svelte.js';
+	import AudioPlayer from '#lib/components/audio2/AudioPlayer.svelte';
+	import { player } from '#lib/stores/player.svelte.js';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -20,7 +22,14 @@
 	onMount(applyHistoryRetention);
 	afterNavigate(trackNavigation);
 
-	const showBottomNav = $derived(!ui.hideBottomNav && mainPages.includes(path));
+	// The Audio player follows the user between the episode list and episode pages, and stops when
+	// they leave the Audio menu.
+	const audioPage = $derived(path === '/audio' || path.startsWith('/audio2/'));
+	$effect(() => {
+		if (!audioPage && player.episode) player.close();
+	});
+
+	const showBottomNav = $derived(!ui.hideBottomNav && !player.episode && mainPages.includes(path));
 </script>
 
 <div class="h-dvh overflow-hidden bg-gray-100 dark:bg-gray-950">
@@ -28,6 +37,7 @@
 		<main class="min-h-0 flex-1 overflow-hidden">
 			{@render children()}
 		</main>
+		<AudioPlayer />
 		{#if showBottomNav}
 			<div class="relative z-20 shrink-0"><BottomNav /></div>
 		{/if}

@@ -4,6 +4,7 @@ interface Toast {
 	id: number;
 	title: string;
 	kind: ToastKind;
+	description?: string;
 }
 
 class UiStore {
@@ -16,12 +17,12 @@ class UiStore {
 		return this.playerCount > 0;
 	}
 
-	toast(title: string, kind: ToastKind = 'info') {
+	toast(title: string, kind: ToastKind = 'info', description?: string) {
 		const id = this.#nextId++;
-		this.toasts.push({ id, title, kind });
+		this.toasts.push({ id, title, kind, description });
 		setTimeout(() => {
 			this.toasts = this.toasts.filter((t) => t.id !== id);
-		}, 2500);
+		}, description ? 5000 : 2500); // longer when there is more to read
 	}
 }
 
