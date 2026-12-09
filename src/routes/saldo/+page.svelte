@@ -211,6 +211,19 @@
 	// Shadow-accounting rows during the billing trial move no money: hide them.
 	const visibleLedger = $derived(ledger.filter((l) => l.delta_mrp !== 0));
 
+	/** "1–9 Des 2026" for the usage window. `to` is the exclusive end (next midnight), so step back 1 ms. */
+	function usagePeriod(from: string, to: string) {
+		const a = new Date(from);
+		const b = new Date(new Date(to).getTime() - 1);
+		if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return '';
+		const tz = { timeZone: 'Asia/Jakarta' } as const;
+		const full = (d: Date) => d.toLocaleDateString('id-ID', { ...tz, day: 'numeric', month: 'short', year: 'numeric' });
+		const sameMonth =
+			a.toLocaleDateString('en-CA', { ...tz, year: 'numeric', month: '2-digit' }) === b.toLocaleDateString('en-CA', { ...tz, year: 'numeric', month: '2-digit' });
+		if (full(a) === full(b)) return full(a);
+		return sameMonth ? `${a.toLocaleDateString('id-ID', { ...tz, day: 'numeric' })}–${full(b)}` : `${full(a)} – ${full(b)}`;
+	}
+
 	function formatDateTime(iso: string) {
 		const d = new Date(iso);
 		if (Number.isNaN(d.getTime())) return '';
@@ -378,6 +391,9 @@
 				<div>
 					{#if usageSummary}
 						<div class="mb-3 {card}">
+							{#if usagePeriod(usageSummary.from, usageSummary.to)}
+								<p class="mb-2 text-center {muted}">Periode {usagePeriod(usageSummary.from, usageSummary.to)}</p>
+							{/if}
 							<div class="grid grid-cols-3 gap-2 text-center">
 								<div>
 									<p class="text-lg font-semibold text-black dark:text-white">{usageSummary.questions}</p>
@@ -401,7 +417,7 @@
 					{/if}
 
 					{#if !usage.length}
-						<p class={empty}>Belum ada pemakaian.</p>
+						<p class={empty}>Belum ada pemakaian di periode ini.</p>
 					{:else}
 						<div class="space-y-2">
 							{#each usage as u (u.message_id)}
