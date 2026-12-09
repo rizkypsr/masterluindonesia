@@ -6,10 +6,12 @@ import { goto, type afterNavigate } from '$app/navigation';
 type AfterNavigate = Parameters<Parameters<typeof afterNavigate>[0]>[0];
 
 let depth = 0;
+let replacing = false;
 
 /** Called from the root layout's afterNavigate. */
 export function trackNavigation(nav: AfterNavigate) {
-	if (nav.type === 'enter') depth = 0;
+	if (replacing) replacing = false;
+	else if (nav.type === 'enter') depth = 0;
 	else if (nav.type === 'popstate') depth = Math.max(0, depth + (nav.delta ?? -1));
 	else if (nav.from) depth++;
 }
@@ -18,4 +20,10 @@ export function trackNavigation(nav: AfterNavigate) {
 export function goBack(fallback = '/') {
 	if (depth > 0) history.back();
 	else goto(fallback);
+}
+
+/** Changes the current URL (e.g. `?q=`) in place: no new history entry, back still leaves the page. */
+export function replaceUrl(url: URL) {
+	replacing = true;
+	return goto(url, { replace: true, reset: false }).finally(() => (replacing = false));
 }

@@ -35,6 +35,12 @@ export interface BookmarkDraft {
 	videoLink?: VideoLink | null;
 	/** Book: { bookId } for the book, { bookId, chapterId, page } for a chapter page. */
 	bookLink?: { bookId: number; chapterId?: number; page?: number } | null;
+	/** Ensiklopedia sub-category (the /topics/detail page). */
+	topic1Link?: { subId: number; title: string } | null;
+	/** Topik 2 chapter page. */
+	topic2Link?: { contentId: number; page: number } | null;
+	/** Topik 3 chapter, or one question in it (`itemId`). */
+	topic3Link?: { contentId: number; itemId?: number } | null;
 }
 
 class BookmarkStore {

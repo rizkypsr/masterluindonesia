@@ -17,7 +17,11 @@
 	import IconForward from '~icons/mdi/fast-forward';
 
 	const progress = $derived(player.total ? Math.min(100, (player.currentTime / player.total) * 100) : 0);
-	const onEpisodePage = $derived(player.episode != null && page.url.pathname === `/audio2/${player.episode.id}`);
+	const onEpisodePage = $derived.by(() => {
+		const ep = player.episode;
+		if (!ep) return false;
+		return ep.href ? `${page.url.pathname}${page.url.search}` === ep.href : page.url.pathname === `/audio2/${ep.id}`;
+	});
 
 	function onScrub(e: Event) {
 		player.seek(Number((e.currentTarget as HTMLInputElement).value), player.isPlaying);
@@ -80,7 +84,7 @@
 					{#if onEpisodePage}
 						<p class="min-w-0 flex-1 truncate text-[15px] font-medium text-black dark:text-white">{ep.title}</p>
 					{:else}
-						<a href="/audio2/{ep.id}" class="min-w-0 flex-1 truncate text-[15px] font-medium text-black dark:text-white">{ep.title}</a>
+						<a href={ep.href ?? `/audio2/${ep.id}`} class="min-w-0 flex-1 truncate text-[15px] font-medium text-black dark:text-white">{ep.title}</a>
 					{/if}
 					<button aria-label="Buka pemutar besar" class={iconBtn} onclick={() => (player.expanded = true)}>
 						<IconChevronUp class="h-6 w-6" />
@@ -100,7 +104,7 @@
 					{#if onEpisodePage}
 						<p class="line-clamp-1 flex-1 text-lg font-medium text-black dark:text-white">{ep.title}</p>
 					{:else}
-						<a href="/audio2/{ep.id}" class="line-clamp-1 flex-1 text-lg font-medium text-black dark:text-white">{ep.title}</a>
+						<a href={ep.href ?? `/audio2/${ep.id}`} class="line-clamp-1 flex-1 text-lg font-medium text-black dark:text-white">{ep.title}</a>
 					{/if}
 					<button aria-label="Tutup pemutar" class={iconBtn} onclick={() => player.close()}>
 						<IconClose class="h-5 w-5 text-gray-500 dark:text-gray-400" />

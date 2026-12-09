@@ -7,10 +7,11 @@
 </script>
 
 <script lang="ts">
-	// Nuxt TabTerbaru, up to "Koleksi Buku" (agenda, Ensiklopedia, Topik 2/3, bookmark publik and contact are left out for now).
+	// Nuxt TabTerbaru: carousel, Koleksi Buku, then Ensiklopedia / Topik / Kumpulan Tanya Jawab (agenda, bookmark publik and contact are left out for now).
 	import { onMount } from 'svelte';
 	import { fetchHomeMedia, fetchLatestBooks } from '#lib/api/home.js';
 	import Carousel from './Carousel.svelte';
+	import HomeTopics from './HomeTopics.svelte';
 	import IconSpinner from '~icons/svg-spinners/ring-resize';
 
 	let data = $state(cache);
@@ -73,6 +74,8 @@
 				{/each}
 			</div>
 		</div>
+
+		<HomeTopics />
 	</div>
 {/if}
 

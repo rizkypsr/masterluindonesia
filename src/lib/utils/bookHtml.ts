@@ -73,6 +73,14 @@ export function markTerm(html: string, term: string, cls = 'bg-yellow-300'): str
 	return html.replace(/(<[^>]+>)|([^<]+)/g, (_, tag, text) => tag ?? text.replace(re, `<mark class="${cls}">$1</mark>`));
 }
 
+/** Marks every word of a search query (3+ letters, quotes ignored), like the server's matching. */
+export function markWords(html: string, query: string, cls = 'bg-yellow-300 text-black'): string {
+	const words = query.replace(/"/g, ' ').split(/\s+/).filter((w) => w.length >= 3).map(escapeRegex);
+	if (!words.length) return html;
+	const re = new RegExp(`(${words.join('|')})`, 'gi');
+	return html.replace(/(<[^>]+>)|([^<]+)/g, (_, tag, text) => tag ?? text.replace(re, `<mark class="${cls}">$1</mark>`));
+}
+
 /** Plain text → escaped HTML (for rendering a stripped snippet with {@html}). */
 export const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 

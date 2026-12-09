@@ -23,10 +23,14 @@
 	afterNavigate(trackNavigation);
 
 	// The Audio player follows the user between the episode list and episode pages, and stops when
-	// they leave the Audio menu.
+	// they leave the Audio menu. Audio started from another page (an Ensiklopedia answer, `href`) stops
+	// when they leave that page.
 	const audioPage = $derived(path === '/audio' || path.startsWith('/audio2/'));
 	$effect(() => {
-		if (!audioPage && player.episode) player.close();
+		const ep = player.episode;
+		if (!ep) return;
+		const keep = ep.href ? `${page.url.pathname}${page.url.search}` === ep.href : audioPage;
+		if (!keep) player.close();
 	});
 
 	const showBottomNav = $derived(!ui.hideBottomNav && !player.episode && mainPages.includes(path));

@@ -3,6 +3,7 @@
 	import { fade, fly } from 'svelte/transition';
 	import { bookmarkError, bookmarks } from '#lib/stores/bookmark.svelte.js';
 	import { ui } from '#lib/stores/ui.svelte.js';
+	import { focusTrap } from '#lib/actions.js';
 	import IconFolderPlus from '~icons/mdi/folder-plus-outline';
 
 	let folderOpen = $state(false);
@@ -29,19 +30,31 @@
 		}
 	}
 
+	// Escape closes the top sheet: the folder sheet sits above the bookmark sheet.
+	function onkeydown(e: KeyboardEvent) {
+		if (e.key !== 'Escape') return;
+		if (folderOpen) folderOpen = false;
+		else if (bookmarks.isModalOpen) bookmarks.isModalOpen = false;
+	}
+
 	const input =
 		'w-full border-b border-gray-300 bg-transparent px-4 py-3 text-black focus:border-primary focus:outline-none dark:border-gray-600 dark:text-white';
 	const saveBtn =
 		'flex w-full items-center justify-center rounded-full bg-primary py-4 font-semibold text-black hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-75';
 </script>
 
-{#snippet sheet(open: boolean, close: () => void, body: import('svelte').Snippet)}
+<svelte:window {onkeydown} />
+
+{#snippet sheet(open: boolean, close: () => void, body: import('svelte').Snippet, label: string)}
 	{#if open}
 		<div class="fixed inset-0 z-50">
 			<button aria-label="Tutup" class="absolute inset-0 bg-gray-900/75" transition:fade={{ duration: 200 }} onclick={close}></button>
 			<div
 				role="dialog"
 				aria-modal="true"
+				aria-label={label}
+				tabindex="-1"
+				use:focusTrap
 				class="absolute inset-x-0 bottom-0 max-h-full overflow-y-auto bg-white shadow-lg dark:bg-gray-800"
 				transition:fly={{ y: 300, duration: 250 }}
 			>
@@ -55,7 +68,7 @@
 	<div class="bg-white p-6 dark:bg-gray-800">
 		<div class="mb-6 flex items-center justify-between border-b border-gray-200 pb-4 dark:border-gray-700">
 			<h3 class="text-xl font-semibold text-black dark:text-white">Tambah Bookmark</h3>
-			<button aria-label="Buat folder" onclick={openCreateFolder}>
+			<button aria-label="Buat folder" onclick={openCreateFolder} class="-mr-2 flex h-11 w-11 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-700">
 				<IconFolderPlus class="h-7 w-7 text-primary" />
 			</button>
 		</div>
@@ -64,7 +77,7 @@
 			<input id="bm-title" bind:value={bookmarks.title} type="text" placeholder="Masukkan judul bookmark" class={input} />
 		</div>
 		<div class="mb-8">
-			<label for="bm-folder" class="mb-2 block font-medium text-black">Folder</label>
+			<label for="bm-folder" class="mb-2 block font-medium text-black dark:text-white">Folder</label>
 			<select
 				id="bm-folder"
 				bind:value={bookmarks.folderId}
@@ -98,5 +111,5 @@
 	</div>
 {/snippet}
 
-{@render sheet(bookmarks.isModalOpen, () => (bookmarks.isModalOpen = false), bookmarkBody)}
-{@render sheet(folderOpen, () => (folderOpen = false), folderBody)}
+{@render sheet(bookmarks.isModalOpen, () => (bookmarks.isModalOpen = false), bookmarkBody, 'Tambah Bookmark')}
+{@render sheet(folderOpen, () => (folderOpen = false), folderBody, 'Buat Folder Baru')}

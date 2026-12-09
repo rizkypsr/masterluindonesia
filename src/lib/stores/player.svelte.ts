@@ -11,6 +11,8 @@ export interface PlayerEpisode {
   /** From the API ("01:29:50"), shown until the MP3's metadata has loaded. */
   apiDuration: number;
   segments: { id: number; timestamp: number }[];
+  /** Page the title links to and share opens (default /audio2/{id}). */
+  href?: string;
 }
 
 const toSeconds = (duration: string | null | undefined) => {
@@ -67,6 +69,13 @@ class AudioPlayer {
         c.segments.map((s) => ({ id: s.id, timestamp: s.timestamp })),
       ),
     };
+  }
+
+  /** Play something that is not an Audio episode (an Ensiklopedia answer's source audio). */
+  setEpisode(ep: PlayerEpisode) {
+    if (this.episode?.url === ep.url && this.episode.href === ep.href) return;
+    this.#reset();
+    this.episode = ep;
   }
 
   #reset() {
@@ -131,7 +140,7 @@ class AudioPlayer {
   share() {
     const ep = this.episode;
     if (!ep) return;
-    const url = new URL(`${location.origin}/audio2/${ep.id}`);
+    const url = new URL(ep.href ?? `/audio2/${ep.id}`, location.origin);
     const t = Math.floor(this.currentTime);
     if (t > 0) url.searchParams.set("t", String(t));
     const title = `${ep.category} - ${ep.title}`;
