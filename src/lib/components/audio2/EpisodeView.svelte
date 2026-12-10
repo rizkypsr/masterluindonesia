@@ -241,10 +241,13 @@
 	});
 
 	// ---------------- Segment actions ----------------
-	async function copySegment(seg: Audio2Segment, callerLabel: string) {
-		const parts = [detail?.episode.title, `${callerLabel} · ${segmentCode(seg)}`, segmentTitle(seg) ? `[${segmentTitle(seg)}]` : '', (plainById.get(seg.id) ?? '').trim()].filter(Boolean);
+	/** Segment heading as in the old site's text: the code line, then "[title]" right below it. */
+	const segmentHeading = (seg: Audio2Segment) => [segmentCode(seg), segmentTitle(seg) ? `[${segmentTitle(seg)}]` : ''].filter(Boolean).join('\n');
+
+	async function copySegment(seg: Audio2Segment) {
+		const text = [segmentHeading(seg), (plainById.get(seg.id) ?? '').trim()].filter(Boolean).join('\n\n');
 		try {
-			await navigator.clipboard.writeText(parts.join('\n\n'));
+			await navigator.clipboard.writeText(text);
 			ui.toast('Teks disalin', 'success');
 		} catch {
 			ui.toast('Gagal menyalin teks', 'error');
@@ -277,12 +280,12 @@
 	function download() {
 		if (!detail) return;
 		const ep = detail.episode;
-		const lines = [ep.title, [detail.category.title, episodeMeta].filter(Boolean).join(' · '), ''];
+		const lines = [ep.title, ''];
 		for (const c of detail.callers) {
 			if (!c.segments.length) continue;
 			lines.push('', c.label.toUpperCase(), '');
 			for (const s of c.segments) {
-				lines.push(`${numberById.get(s.id) ?? ''}. ${segmentCode(s)}${segmentTitle(s) ? `  ${segmentTitle(s)}` : ''}`);
+				lines.push(`${numberById.get(s.id) ?? ''}. ${segmentHeading(s)}`, '');
 				lines.push((plainById.get(s.id) ?? '').trim(), '');
 			}
 		}
@@ -311,7 +314,7 @@
 
 {#snippet actions(seg: Audio2Segment, label: string)}
 	<div class="mt-1 flex items-center gap-5 text-gray-600 dark:text-gray-400">
-		<button class={actionBtn} onclick={() => copySegment(seg, label)}><IconCopy class="h-4 w-4" />Salin</button>
+		<button class={actionBtn} onclick={() => copySegment(seg)}><IconCopy class="h-4 w-4" />Salin</button>
 		{#if !onlySegment}
 			<button class={actionBtn} onclick={() => openSegmentDetail(seg)}><IconDoc class="h-4 w-4" />Detail</button>
 		{/if}
