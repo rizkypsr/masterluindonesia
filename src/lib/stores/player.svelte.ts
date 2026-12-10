@@ -8,6 +8,8 @@ export interface PlayerEpisode {
   title: string;
   url: string;
   category: string;
+  /** Audio episodes only (used to bookmark it); unset for an Ensiklopedia answer's audio. */
+  categoryId?: number;
   /** From the API ("01:29:50"), shown until the MP3's metadata has loaded. */
   apiDuration: number;
   segments: { id: number; timestamp: number }[];
@@ -64,6 +66,7 @@ class AudioPlayer {
       title: detail.episode.title,
       url: detail.episode.url,
       category: detail.category.title,
+      categoryId: detail.category.id,
       apiDuration: toSeconds(detail.episode.duration),
       segments: detail.callers.flatMap((c) =>
         c.segments.map((s) => ({ id: s.id, timestamp: s.timestamp })),

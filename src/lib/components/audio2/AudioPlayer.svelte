@@ -5,6 +5,10 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { formatTime, player } from '#lib/stores/player.svelte.js';
+	import { auth } from '#lib/stores/auth.svelte.js';
+	import { bookmarks } from '#lib/stores/bookmark.svelte.js';
+	import IconStar from '~icons/mdi/star';
+	import IconStarOutline from '~icons/mdi/star-outline';
 	import IconPlay from '~icons/mdi/play';
 	import IconPause from '~icons/mdi/pause';
 	import IconBack10 from '~icons/mdi/rewind-10';
@@ -22,6 +26,18 @@
 		if (!ep) return false;
 		return ep.href ? `${page.url.pathname}${page.url.search}` === ep.href : page.url.pathname === `/audio2/${ep.id}`;
 	});
+
+	// Bookmark the Audio episode (big player), like the old site.
+	const canBookmark = $derived(player.episode?.categoryId != null && !player.episode?.href);
+	const isBookmarked = $derived(!!player.episode && bookmarks.isAudio2Bookmarked(player.episode.id));
+	$effect(() => {
+		if (canBookmark && auth.isAuthenticated) bookmarks.fetchByType(2);
+	});
+	function addBookmark() {
+		const ep = player.episode;
+		if (!ep || ep.categoryId == null) return;
+		bookmarks.open({ type: 2, title: ep.title, audioLink: { audioId: ep.id, audio_category_id: ep.categoryId, source: 'audio2' } });
+	}
 
 	function onScrub(e: Event) {
 		player.seek(Number((e.currentTarget as HTMLInputElement).value), player.isPlaying);
@@ -117,9 +133,16 @@
 					</span>
 				</div>
 				<div class="flex items-center justify-between">
-					<button aria-label="Bagikan" class={iconBtn} onclick={() => player.share()}>
-						<IconShare class="h-6 w-6 text-gray-600 dark:text-gray-400" />
-					</button>
+					<div class="flex items-center">
+						{#if canBookmark}
+							<button aria-label={isBookmarked ? 'Sudah di-bookmark' : 'Bookmark'} aria-pressed={isBookmarked} class={iconBtn} onclick={addBookmark}>
+								{#if isBookmarked}<IconStar class="h-6 w-6 text-yellow-500" />{:else}<IconStarOutline class="h-6 w-6 text-gray-600 dark:text-gray-400" />{/if}
+							</button>
+						{/if}
+						<button aria-label="Bagikan" class={iconBtn} onclick={() => player.share()}>
+							<IconShare class="h-6 w-6 text-gray-600 dark:text-gray-400" />
+						</button>
+					</div>
 					<div class="flex items-center gap-2">
 						<button aria-label="Mundur 10 detik" class={iconBtn} onclick={() => player.skip(-10)}><IconRewind class="h-6 w-6" /></button>
 						{@render playButton('h-12 w-12')}

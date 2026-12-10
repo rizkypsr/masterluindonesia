@@ -33,6 +33,8 @@ export interface BookmarkDraft {
 	type: number; // 0=folder, 1=video, 2=audio, 3=book, 4=topic1, 5=topic2, 6=topic3
 	title: string;
 	videoLink?: VideoLink | null;
+	/** Audio episode (`source: 'audio2'`, so it is told apart from old Audio 1 rows with the same titles). */
+	audioLink?: { audioId: number; audio_category_id: number; source: 'audio2' } | null;
 	/** Book: { bookId } for the book, { bookId, chapterId, page } for a chapter page. */
 	bookLink?: { bookId: number; chapterId?: number; page?: number } | null;
 	/** Ensiklopedia sub-category (the /topics/detail page). */
@@ -67,6 +69,23 @@ class BookmarkStore {
 
 	isBookmarked(type: number, title: string) {
 		return (this.byType[type] ?? []).some((b) => b.title === title);
+	}
+
+	/** Audio episodes are matched by id, not title (old Audio 1 rows share the titles). */
+	isAudio2Bookmarked(episodeId: number) {
+		return (this.byType[2] ?? []).some((b) => {
+			let link: unknown = b.data;
+			if (typeof link === 'string') {
+				try {
+					link = JSON.parse(link);
+				} catch {
+					return false;
+				}
+			}
+			const l = link as { audioLink?: { source?: string; audioId?: unknown }; source?: string; audioId?: unknown } | null;
+			const a = l?.audioLink ?? l;
+			return a?.source === 'audio2' && Number(a?.audioId) === episodeId;
+		});
 	}
 
 	async fetchFolders() {
