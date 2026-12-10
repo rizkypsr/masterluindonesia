@@ -327,14 +327,13 @@
 		<button
 			onclick={() => playFrom(seg)}
 			aria-label="Putar dari {seg.timestamp_formatted}"
-			class="-my-2 flex min-h-11 items-center gap-2 text-[0.75em] text-gray-500 tabular-nums hover:text-gold-ink dark:text-gray-400 dark:hover:text-yellow-400"
+			class="-my-1 flex min-h-11 items-center gap-2 text-left text-[1.05em] leading-snug font-bold text-black hover:text-gold-ink dark:text-white dark:hover:text-yellow-400"
 		>
-			<span>{numberById.get(seg.id) ?? ''}.</span>
-			<span>{seg.timestamp_formatted}</span>
-			<IconPlay class="h-[18px] w-[18px] text-gold-ink dark:text-yellow-400" />
+			<span>{numberById.get(seg.id) ?? ''}. {@html highlightText(segmentCode(seg), mark)}</span>
+			<IconPlay class="h-[18px] w-[18px] shrink-0 text-gold-ink dark:text-yellow-400" />
 		</button>
 		{#if segmentTitle(seg)}
-			<h3 class="mt-1 mb-1.5 text-[1.05em] leading-snug font-semibold text-black dark:text-white">{@html highlightText(segmentTitle(seg), mark)}</h3>
+			<h3 class="mb-1.5 leading-snug text-gray-700 dark:text-gray-300">[{@html highlightText(segmentTitle(seg), mark)}]</h3>
 		{/if}
 		<div class="audio2-content leading-[1.55] text-gray-800 dark:text-gray-300">{@html highlightHtml(seg.content, mark)}</div>
 		{@render actions(seg, label)}
