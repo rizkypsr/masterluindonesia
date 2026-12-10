@@ -9,8 +9,7 @@
 	const titles: Record<string, string> = {
 		chatbot: 'Chatbot',
 		'chat-faq-manager': 'Chat FAQ',
-		'chat-admin-queue': 'Antrian Jawaban',
-		search: 'Pencarian'
+		'chat-admin-queue': 'Antrian Jawaban'
 	};
 	// Pages linked from the Beranda tabs (Tentang), by first path segment.
 	const sections: Record<string, string> = {};

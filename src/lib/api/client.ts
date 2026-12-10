@@ -34,7 +34,9 @@ export class ApiError extends Error {
 	}
 }
 
-type Query = Record<string, string | number | boolean | null | undefined>;
+type QueryValue = string | number | boolean | null | undefined;
+/** An array value repeats the key (`include=a&include=b`). */
+type Query = Record<string, QueryValue | QueryValue[]>;
 
 export interface RequestOptions {
 	/** SvelteKit's `fetch` from a load function (dedupes the prerendered request on hydration). */
@@ -51,7 +53,9 @@ export interface RequestOptions {
 function buildUrl(path: string, query?: Query) {
 	const url = new URL(`${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`, browser ? location.origin : undefined);
 	for (const [k, v] of Object.entries(query ?? {})) {
-		if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
+		if (Array.isArray(v)) {
+			for (const x of v) if (x !== undefined && x !== null && x !== '') url.searchParams.append(k, String(x));
+		} else if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
 	}
 	return url.toString();
 }

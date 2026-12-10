@@ -175,7 +175,7 @@ export const TOPIC_SEARCH_PER_PAGE = 20;
 /** Content search in one topic; `category` (topic1) / `chapter` (topic2/3) narrow it further. */
 export const searchTopics = (p: { type: TopicSearchType; q: string; topic: number | string; category?: number; chapter?: number; page?: number }) =>
 	api<TopicSearchPage>('/v2/search/topics', {
-		query: { type: p.type, q: p.q, topic: p.topic, category: p.category, chapter: p.chapter, sort: 'relevance', page: p.page ?? 1, per_page: TOPIC_SEARCH_PER_PAGE }
+		query: { type: p.type, q: p.q, in: 'content', topic: p.topic, category: p.category, chapter: p.chapter, sort: 'relevance', page: p.page ?? 1, per_page: TOPIC_SEARCH_PER_PAGE }
 	});
 
 /** The server ignores words shorter than 3 characters: true when nothing searchable is left. */
