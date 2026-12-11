@@ -73,7 +73,8 @@
 	let book = $state(idParam('book'));
 
 	const opt = $derived(options.find((o) => o.id === optId) ?? options[0]);
-	const groupOptions = $derived(options.filter((o) => o.group === group));
+	// Options not available yet ("segera") go last in their row.
+	const groupOptions = $derived(options.filter((o) => o.group === group).sort((a, b) => Number(!!a.soon) - Number(!!b.soon)));
 
 	function chooseOpt(o: Opt) {
 		if (o.soon || o.id === optId) return;

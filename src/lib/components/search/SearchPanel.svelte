@@ -29,7 +29,15 @@
 	import IconPause from '~icons/mdi/pause-circle';
 	import IconPlay from '~icons/mdi/play-circle';
 	import IconShare from '~icons/mdi/share-variant';
-	import { shareLink } from '#lib/stores/ui.svelte.js';
+	import { shareLink, ui } from '#lib/stores/ui.svelte.js';
+	import { fetchDetail } from '#lib/api/audio2.js';
+	import { fetchTopic2Contents, fetchTopic3Contents, fetchTopicContents } from '#lib/api/topics.js';
+	import { fetchChapterContents } from '#lib/api/books.js';
+	import { highlightHtml, plainText } from '#lib/utils/audio2.js';
+	import { speak, stopSpeech } from '#lib/utils/speech.js';
+	import IconCopy from '~icons/mdi/content-copy';
+	import IconVoice from '~icons/mdi/account-voice';
+	import IconStop from '~icons/mdi/stop';
 	import IconClose from '~icons/mdi/close';
 	import IconPlus from '~icons/mdi/plus';
 	import IconTune from '~icons/mdi/tune-variant';
@@ -213,6 +221,97 @@
 		p.play().catch(() => (playingKey = null));
 	}
 	$effect(() => () => player?.pause());
+
+	// Tapping a card opens its full text in place, like the old site (tap again to close). The text
+	// is not in the search response: it is fetched from the hit's own page API on first open.
+	// Hits that are only a title (a chapter, a book, a category, a video) show their snippet.
+	const sources = new Map<string, Promise<unknown>>();
+	const once = <T,>(key: string, load: () => Promise<T>) => {
+		if (!sources.has(key)) sources.set(key, load().catch((e) => (sources.delete(key), Promise.reject(e))));
+		return sources.get(key) as Promise<T>;
+	};
+	async function loadFull(h: SearchHit): Promise<string> {
+		switch (h.type) {
+			case 'audio2': {
+				const d = await once(`a${h.episode.id}`, () => fetchDetail(h.episode.id));
+				const seg = d.callers.flatMap((c) => c.segments).find((x) => x.id === h.id);
+				return seg?.content ?? '';
+			}
+			case 'topic1': {
+				const list = await once(`t1-${h.category.id}`, () => fetchTopicContents(h.category.id));
+				const c = list.find((x) => x.id === h.id);
+				return c ? [c.description ? `<p><strong>${c.description}</strong></p>` : '', c.script].join('') : '';
+			}
+			case 'topic2': {
+				const d = await once(`t2-${h.chapter.id}`, () => fetchTopic2Contents(h.chapter.id));
+				return d.contents.find((x) => x.id === h.id)?.content ?? '';
+			}
+			case 'topic3': {
+				const d = await once(`t3-${h.chapter.id}`, () => fetchTopic3Contents(h.chapter.id));
+				const items = d.contents.flatMap((x) => ('contents' in x ? x.contents : [x]));
+				return items.find((x) => x.id === h.id)?.content ?? '';
+			}
+			case 'book_content': {
+				if (!h.chapter) return '';
+				const d = await once(`b-${h.chapter.id}`, () => fetchChapterContents(h.chapter!.id));
+				return d.contents.find((x) => x.id === h.id)?.content ?? '';
+			}
+			default:
+				return safeSnippet(h.snippet);
+		}
+	}
+
+	let openKeys = $state(new Set<string>());
+	let full = $state<Record<string, { html?: string; failed?: boolean }>>({});
+	async function fetchFull(h: SearchHit, key: string) {
+		full[key] = {};
+		try {
+			full[key] = { html: await loadFull(h) };
+		} catch {
+			full[key] = { failed: true };
+		}
+	}
+	function toggleOpen(h: SearchHit) {
+		const key = hitKey(h);
+		const next = new Set(openKeys);
+		if (next.has(key)) next.delete(key);
+		else {
+			next.add(key);
+			if (!full[key]?.html) fetchFull(h, key);
+		}
+		openKeys = next;
+	}
+
+	// Words of the query and "Tambah kata" chips, marked in the full text.
+	const markWords = $derived([...q.split(/\s+/), ...include].map((w) => w.trim()).filter((w) => w.length >= 3));
+	const marked = (html: string) => markWords.reduce((acc, w) => highlightHtml(acc, w), html);
+
+	async function copyHit(h: SearchHit, key: string) {
+		const text = [cardTitle(h), cardMeta(h), plainText(full[key]?.html ?? '').trim()].filter(Boolean).join('\n\n');
+		try {
+			await navigator.clipboard.writeText(text);
+			ui.toast('Teks disalin', 'success');
+		} catch {
+			ui.toast('Gagal menyalin teks', 'error');
+		}
+	}
+	let speakingKey = $state<string | null>(null);
+	function speakHit(key: string) {
+		if (speakingKey === key) {
+			stopSpeech();
+			speakingKey = null;
+			return;
+		}
+		speak(plainText(full[key]?.html ?? ''), {
+			onstart: () => (speakingKey = key),
+			onend: () => speakingKey === key && (speakingKey = null),
+			onerror: (error) => {
+				if (speakingKey === key) speakingKey = null;
+				ui.toast(error === 'unsupported' ? 'Perangkat tidak mendukung suara' : 'Gagal memutar suara', 'error');
+			}
+		});
+	}
+	$effect(() => () => stopSpeech());
 </script>
 
 {#snippet chipInput(list: 'include' | 'exclude', label: string, words: string[])}
@@ -331,33 +430,70 @@
 			</p>
 		</div>
 	{:else if items.length}
-		<p class="px-4 pt-3 pb-1 text-sm text-gray-500 dark:text-gray-400">
+		<p class="px-4 pt-3 pb-1 text-base text-gray-500 dark:text-gray-400">
 			{total.toLocaleString('id-ID')} hasil{#if loading}<IconSpinner class="ml-2 inline h-4 w-4 align-[-2px]" />{/if}
 		</p>
 		<ul class="space-y-4 px-4 pt-2">
 			{#each items as h (hitKey(h))}
+				{@const key = hitKey(h)}
 				{@const title = cardTitle(h)}
 				{@const meta = cardMeta(h)}
 				{@const audio = hitAudio(h)}
-				{@const playing = playingKey === hitKey(h)}
-				<li class="relative flex items-center gap-1 rounded-xl border border-gray-200 bg-white p-4 hover:bg-gray-50 dark:border-transparent dark:bg-gray-800 dark:hover:bg-gray-700/70">
-					<div class="min-w-0 flex-1">
-						{#if title}<h3 class="font-bold text-black dark:text-white">{title}</h3>{/if}
-						{#if meta}<p class="mt-1 text-[15px] text-gray-600 dark:text-gray-400">{meta}</p>{/if}
-						{#if h.type === 'audio2' && h.title}<p class="mt-1 text-black dark:text-gray-300">[{h.title}]</p>{/if}
-						<p class="mt-1 line-clamp-3 {title ? 'text-black dark:text-gray-300' : 'font-bold text-black dark:text-white'}">{@html safeSnippet(h.snippet)}</p>
-						<button type="button" onclick={() => shareHit(h)} aria-label="Bagikan {title ?? 'hasil'}" class="relative z-10 -ml-2 mt-1 flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm text-gray-700 hover:bg-black/5 dark:text-gray-300 dark:hover:bg-white/10">
+				{@const playing = playingKey === key}
+				{@const open = openKeys.has(key)}
+				{@const f = full[key]}
+				{@const ink = open ? 'text-black' : 'text-black dark:text-white'}
+				{@const sub = open ? 'text-black/80' : 'text-gray-600 dark:text-gray-400'}
+				<li class="overflow-hidden rounded-xl text-lg {open ? 'bg-[#c09637] dark:bg-yellow-600' : 'border border-gray-200 bg-white dark:border-transparent dark:bg-gray-800'}">
+					{#snippet head()}
+						{#if title}<h3 class="font-bold {ink}">{title}</h3>{/if}
+						{#if meta}<p class="mt-1 text-base {sub}">{meta}</p>{/if}
+						{#if h.type === 'audio2' && h.title}<p class="mt-1 {open ? 'text-black' : 'text-black dark:text-gray-300'}">[{h.title}]</p>{/if}
+						{#if !open}
+							<p class="mt-1 line-clamp-3 {title ? 'text-black dark:text-gray-300' : 'font-bold text-black dark:text-white'}">{@html safeSnippet(h.snippet)}</p>
+						{/if}
+					{/snippet}
+					<button type="button" onclick={() => toggleOpen(h)} aria-expanded={open} class="block w-full px-4 pt-4 pb-1 text-left {open ? '' : 'hover:bg-gray-50 dark:hover:bg-gray-700/70'}">
+						{@render head()}
+					</button>
+
+					{#if open}
+						<div class="mx-4 mt-2 rounded-lg bg-white p-4 dark:bg-gray-800">
+							{#if f?.html != null}
+								{#if f.html}
+									<div class="audio2-content leading-[1.55] text-black dark:text-white">{@html marked(f.html)}</div>
+								{:else}
+									<p class="text-gray-600 dark:text-gray-300">{@html safeSnippet(h.snippet)}</p>
+								{/if}
+								<div class="mt-3 flex items-center gap-4 border-t border-gray-200 pt-1 dark:border-gray-600">
+									<button type="button" onclick={() => copyHit(h, key)} class="flex min-h-11 items-center gap-1 text-base text-gray-700 hover:font-bold dark:text-gray-300"><IconCopy class="h-4 w-4" />Salin</button>
+									<button type="button" onclick={() => speakHit(key)} class="flex min-h-11 items-center gap-1 text-base hover:font-bold {speakingKey === key ? 'text-gold-ink dark:text-yellow-400' : 'text-gray-700 dark:text-gray-300'}">
+										{#if speakingKey === key}<IconStop class="h-4 w-4" />Stop{:else}<IconVoice class="h-4 w-4" />Voice{/if}
+									</button>
+								</div>
+							{:else if f?.failed}
+								<div class="text-center" role="alert">
+									<p class="text-sm text-gray-600 dark:text-gray-300">Gagal memuat teks lengkap.</p>
+									<button type="button" onclick={() => fetchFull(h, key)} class="mt-2 min-h-11 rounded-full bg-primary px-5 font-medium text-black hover:bg-primary/90">Coba lagi</button>
+								</div>
+							{:else}
+								<div class="flex justify-center py-4"><IconSpinner class="h-6 w-6 text-primary dark:text-yellow-500" /></div>
+							{/if}
+						</div>
+					{/if}
+
+					<div class="flex items-center gap-1 px-2 pb-2 {open ? 'pt-2' : ''}">
+						<button type="button" onclick={() => shareHit(h)} aria-label="Bagikan {title ?? 'hasil'}" class="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-base {open ? 'text-black hover:bg-black/10' : 'text-gray-700 hover:bg-black/5 dark:text-gray-300 dark:hover:bg-white/10'}">
 							<IconShare class="h-4 w-4" />Bagikan
 						</button>
-					</div>
-					<div class="flex shrink-0 items-center">
+						<span class="flex-1"></span>
 						{#if audio}
-							<button type="button" onclick={() => togglePlay(h)} aria-label={playing ? 'Jeda audio' : 'Putar audio'} class="relative z-10 rounded-full p-2.5 hover:bg-black/10 dark:hover:bg-white/10">
-								{#if playing}<IconPause class="h-6 w-6 text-primary dark:text-yellow-400" />{:else}<IconPlay class="h-6 w-6 text-primary dark:text-yellow-400" />{/if}
+							<button type="button" onclick={() => togglePlay(h)} aria-label={playing ? 'Jeda audio' : 'Putar audio'} class="rounded-full p-2.5 hover:bg-black/10 dark:hover:bg-white/10">
+								{#if playing}<IconPause class="h-6 w-6 {open ? 'text-black' : 'text-primary dark:text-yellow-400'}" />{:else}<IconPlay class="h-6 w-6 {open ? 'text-black' : 'text-primary dark:text-yellow-400'}" />{/if}
 							</button>
 						{/if}
-						<a href={hitHref(h, q)} aria-label="Buka {title ?? 'hasil'}" class="p-2.5 after:absolute after:inset-0 after:rounded-xl">
-							<IconArrow class="h-6 w-6 text-black dark:text-white" />
+						<a href={hitHref(h, q)} aria-label="Buka {title ?? 'hasil'}" class="rounded-full p-2.5 hover:bg-black/10 dark:hover:bg-white/10">
+							<IconArrow class="h-6 w-6 {open ? 'text-black' : 'text-black dark:text-white'}" />
 						</a>
 					</div>
 				</li>
