@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Same design as the Nuxt app's /video/[categoryId]/[subCategoryId], on the Rust video API.
-	// Both search boxes search clip subtitles like the old POST /search (GET /api/video/search).
+	// Both search boxes use the search v2 video endpoint (titles + subtitles of every video; see searchVideos).
 	import { goBack as appBack } from '#lib/stores/nav.svelte.js';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -78,7 +78,7 @@
 		searchResults = [];
 		const req = ++searchReq;
 		try {
-			const found = await searchVideos(searchedKeyword, { category: subId });
+			const found = await searchVideos(searchedKeyword, { section: subId });
 			if (req === searchReq) searchResults = found;
 		} catch (e) {
 			console.error('Search failed:', e);
@@ -110,7 +110,9 @@
 		}
 		groupLoading[groupId] = true;
 		try {
-			const found = await searchVideos(q, { group: groupId });
+			const g = data?.groups.find((x) => x.id === groupId);
+			const videos = [...new Set([g?.video?.id, ...(g?.children ?? []).map((c) => c.video?.id)].filter((id): id is number => id != null))];
+			const found = videos.length ? await searchVideos(q, { videos }) : [];
 			if (req === groupReq[groupId]) groupResults[groupId] = found;
 		} catch (e) {
 			console.error('Sub-category search failed:', e);
