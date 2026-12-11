@@ -59,7 +59,7 @@
 			<ul class="divide-y divide-gray-200 dark:divide-gray-800">
 				{#each topics as t (t.id)}
 					<li>
-						<a href="/topics/{t.id}?title={encodeURIComponent(t.title)}" class="flex min-h-14 items-center gap-3 px-4 py-3 text-lg text-black hover:bg-gray-50 active:bg-gray-100 dark:text-white dark:hover:bg-gray-800">
+						<a href="/topics/{t.id}?title={encodeURIComponent(t.title)}" class="flex min-h-14 items-center gap-3 px-4 py-3 text-xl text-black hover:bg-gray-50 active:bg-gray-100 dark:text-white dark:hover:bg-gray-800">
 							<span class="flex-1">{t.title}</span>
 							<IconChevron class="h-5 w-5 shrink-0 text-gray-400" />
 						</a>

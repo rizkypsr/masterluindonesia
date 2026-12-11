@@ -61,11 +61,11 @@
 			{#each groups as g (g.id)}
 				{#if g.children?.length}
 					<section class="border-b border-gray-200 dark:border-gray-800" aria-labelledby="group-{g.id}">
-						<h2 id="group-{g.id}" class="px-4 pt-4 pb-1 text-sm font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">{g.title}</h2>
+						<h2 id="group-{g.id}" class="px-4 pt-4 pb-1 text-base font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">{g.title}</h2>
 						<ul class="pb-2">
 							{#each g.children as t (t.id)}
 								<li>
-									<a href="/{collection}/{t.id}?title={encodeURIComponent(t.title)}" class="flex min-h-13 items-center gap-3 px-4 py-3 text-lg text-black hover:bg-gray-50 active:bg-gray-100 dark:text-white dark:hover:bg-gray-800">
+									<a href="/{collection}/{t.id}?title={encodeURIComponent(t.title)}" class="flex min-h-13 items-center gap-3 px-4 py-3 text-xl text-black hover:bg-gray-50 active:bg-gray-100 dark:text-white dark:hover:bg-gray-800">
 										<span class="flex-1">{t.title}</span>
 										<IconChevron class="h-5 w-5 shrink-0 text-gray-400" />
 									</a>

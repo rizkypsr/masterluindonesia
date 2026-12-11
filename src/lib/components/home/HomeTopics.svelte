@@ -38,15 +38,15 @@
 		open = next;
 	}
 
-	const row = 'flex min-h-12 items-center gap-3 py-2.5 text-lg text-black hover:text-[#8f6d1e] active:text-[#8f6d1e] dark:text-white dark:hover:text-yellow-400';
-	const link = 'flex min-h-11 items-center font-medium text-[#8f6d1e] dark:text-yellow-400';
+	const row = 'flex min-h-12 items-center gap-3 py-2.5 text-xl text-black hover:text-[#8f6d1e] active:text-[#8f6d1e] dark:text-white dark:hover:text-yellow-400';
+	const link = 'flex min-h-11 shrink-0 items-center font-medium whitespace-nowrap text-[#8f6d1e] dark:text-yellow-400';
 </script>
 
 {#snippet collection(key: 'topics2' | 'topics3', heading: string, groups: CollectionGroup[])}
 	{#if groups.some((g) => g.children?.length)}
 		<section class="mt-6 px-4" aria-labelledby="home-{key}">
 			<div class="mb-2 flex items-center justify-between">
-				<h2 id="home-{key}" class="text-xl font-semibold text-black dark:text-white">{heading}</h2>
+				<h2 id="home-{key}" class="text-[21px] font-semibold text-black dark:text-white">{heading}</h2>
 				<a href="/{key}" class={link}>Lihat semua</a>
 			</div>
 			<ul class="divide-y divide-gray-200 dark:divide-gray-800">
@@ -62,7 +62,7 @@
 								<ul class="pb-2 pl-4">
 									{#each g.children as t (t.id)}
 										<li>
-											<a href="/{key}/{t.id}?title={encodeURIComponent(t.title)}" class="{row} text-base">{t.title}</a>
+											<a href="/{key}/{t.id}?title={encodeURIComponent(t.title)}" class="{row} text-lg">{t.title}</a>
 										</li>
 									{/each}
 								</ul>
@@ -80,7 +80,7 @@
 		<section class="mt-6 px-4" aria-labelledby="home-topics">
 			<div class="mb-2 flex items-center justify-between">
 				<div class="flex items-center gap-1">
-					<h2 id="home-topics" class="text-xl font-semibold text-black dark:text-white">Ensiklopedia</h2>
+					<h2 id="home-topics" class="text-[21px] font-semibold text-black dark:text-white">Ensiklopedia</h2>
 					<TopicInfo />
 				</div>
 				<a href="/topics" class={link}>Lihat semua</a>

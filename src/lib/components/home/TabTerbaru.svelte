@@ -56,7 +56,7 @@
 
 		<div class="mt-6 px-4">
 			<div class="mb-4 flex items-center justify-between">
-				<h2 class="text-xl font-semibold text-black dark:text-white">Koleksi Buku</h2>
+				<h2 class="text-[21px] font-semibold text-black dark:text-white">Koleksi Buku</h2>
 				<a href="/books" class="font-medium text-[#8f6d1e] dark:text-yellow-400">Lihat semua</a>
 			</div>
 			<div class="custom-scrollbar flex gap-3 overflow-x-auto pb-3">
