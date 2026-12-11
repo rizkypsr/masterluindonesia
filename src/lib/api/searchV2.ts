@@ -79,6 +79,8 @@ export type SearchHit = AudioHit | Topic1Hit | Topic1CategoryHit | CollectionHit
 
 export interface SearchFacets {
 	categories?: (Ref & { count: number })[];
+	/** Topics endpoint: hits per topic, ignoring the topic filter. */
+	topics?: (Ref & { count: number })[];
 	years?: { year: number | null; count: number }[];
 	sections?: { id: number | null; title: string; count: number }[];
 	books?: (Ref & { count: number })[];

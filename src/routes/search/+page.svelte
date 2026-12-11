@@ -7,6 +7,7 @@
 	import { replaceState } from '$app/navigation';
 	import Seo from '#lib/components/Seo.svelte';
 	import SearchPanel from '#lib/components/search/SearchPanel.svelte';
+	import MultiSelect, { type MultiOption } from '#lib/components/search/MultiSelect.svelte';
 	import { goBack } from '#lib/stores/nav.svelte.js';
 	import { fetchCollection, fetchTopicCategories, fetchTopics, type TopicCollection } from '#lib/api/topics.js';
 	import type { SearchFacets, SearchFilters, SearchIn, SearchKind, SearchSort } from '#lib/api/searchV2.js';
@@ -67,8 +68,10 @@
 	// Ids from the URL: digits only (anything else would only earn a 422).
 	const idParam = (k: string) => (/^\d+$/.test(u.get(k) ?? '') ? u.get(k)! : '');
 	let year = $state(/^(\d{4}|none)$/.test(u.get('year') ?? '') ? u.get('year')! : '');
-	let topic = $state(idParam('topic'));
-	let category = $state(idParam('category'));
+	// Topik / Kategori: none (all), one or several ids, comma-joined like the API takes them.
+	const idsParam = (k: string) => (/^\d+(,\d+){0,19}$/.test(u.get(k) ?? '') ? u.get(k)! : '');
+	let topic = $state(idsParam('topic'));
+	let category = $state(idsParam('category'));
 	let section = $state(idParam('section'));
 	let book = $state(idParam('book'));
 
@@ -113,7 +116,7 @@
 
 	const collections: Partial<Record<TopicCollection, Promise<Awaited<ReturnType<typeof fetchCollection>>>>> = {};
 	let topicChoices = $state<{ id: number; title: string }[]>([]);
-	let categoryChoices = $state<{ id: number; title: string }[]>([]);
+	let categoryChoices = $state<MultiOption[]>([]);
 
 	$effect(() => {
 		const o = opt;
@@ -135,17 +138,37 @@
 				.catch((e) => console.error('Topic list failed', e));
 		}
 	});
+	// Categories of every chosen topic (under a topic heading when there are several). Picked
+	// categories of a topic that is no longer chosen are dropped.
 	$effect(() => {
 		const t = topic;
 		untrack(() => (categoryChoices = []));
 		if (optId !== 'ensiklopedia' || !t) return;
-		fetchTopicCategories(t)
-			.then((cs) => {
+		const ids = t.split(',');
+		Promise.all(ids.map((id) => fetchTopicCategories(id)))
+			.then((lists) => {
 				if (topic !== t) return;
-				categoryChoices = cs.flatMap((c) => [{ id: c.id, title: c.title }, ...(c.sub_category ?? []).map((s) => ({ id: s.id, title: `\u00a0\u00a0\u00a0${s.title}` }))]);
+				categoryChoices = lists.flatMap((cs, i) => [
+					...(ids.length > 1 ? [{ id: Number(ids[i]), title: topicChoices.find((x) => String(x.id) === ids[i])?.title ?? 'Topik', heading: true }] : []),
+					...cs.flatMap((c) => [{ id: c.id, title: c.title }, ...(c.sub_category ?? []).map((s) => ({ id: s.id, title: s.title, sub: true }))])
+				]);
+				const known = new Set(categoryChoices.filter((c) => !c.heading).map((c) => String(c.id)));
+				const kept = category.split(',').filter((c) => known.has(c));
+				if (kept.join(',') !== category) category = kept.join(',');
 			})
 			.catch((e) => console.error('Category list failed', e));
 	});
+
+	// Hit counts from the facets: per topic, and per top-level category (sub-categories have none).
+	// A choice missing from the facets has no hits.
+	const topicOptions = $derived(
+		topicChoices.map((t) => ({ ...t, count: facets?.topics ? (facets.topics.find((f) => f.id === t.id)?.count ?? 0) : undefined }))
+	);
+	const categoryOptions = $derived(
+		categoryChoices.map((c) =>
+			c.heading || c.sub || !facets?.categories ? c : { ...c, count: facets.categories.find((f) => f.id === c.id)?.count ?? 0 }
+		)
+	);
 
 	const toggleCat = (id: number) => (cats = cats.includes(id) ? cats.filter((c) => c !== id) : [...cats, id]);
 	const catCount = (id: number) => facets?.categories?.find((c) => c.id === id)?.count;
@@ -269,21 +292,9 @@
 						</select>
 					</label>
 				{:else if opt.kind === 'topics' && !opt.soon}
-					<label class="{fieldLabel} px-4">
-						{opt.topics?.label ?? 'Topik'}
-						<select bind:value={topic} onchange={() => (category = '')} class="{selectCls}">
-							<option value="">Semua</option>
-							{#each topicChoices as t (t.id)}<option value={String(t.id)}>{t.title}</option>{/each}
-						</select>
-					</label>
+					<div class="flex px-4"><MultiSelect label={opt.topics?.label ?? 'Topik'} options={topicOptions} bind:value={topic} /></div>
 					{#if opt.id === 'ensiklopedia' && topic}
-						<label class="{fieldLabel} px-4">
-							Kategori
-							<select bind:value={category} class="{selectCls} max-w-[16rem]">
-								<option value="">Semua</option>
-								{#each categoryChoices as c (c.id)}<option value={String(c.id)}>{c.title}</option>{/each}
-							</select>
-						</label>
+						<div class="flex px-4"><MultiSelect label="Kategori" options={categoryOptions} bind:value={category} /></div>
 					{/if}
 				{:else if opt.kind === 'video'}
 					<div class="scrollbar-hide flex gap-2 overflow-x-auto px-4">
