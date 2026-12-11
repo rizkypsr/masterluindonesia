@@ -37,8 +37,9 @@
 	let fontSize = $state(18);
 	let scrollEl = $state<HTMLElement | null>(null);
 
-	// Back to where we came from inside the app, else to the Audio menu (direct link / new tab).
-	const goBack = () => appBack('/audio');
+	// Back to where we came from inside the app, else (direct link / new tab) to the Audio menu;
+	// a shared single segment (?only=1) falls back to its whole episode instead.
+	const goBack = () => (onlySegment ? appBack(`/audio2/${episodeId}`, { replace: true }) : appBack('/audio'));
 
 	// Zoom / to-top only help with text: none on the loading, error and audio-only states.
 	const hasText = $derived(!!detail?.callers.some((c) => c.segments.length > 0));

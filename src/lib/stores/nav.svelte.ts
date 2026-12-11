@@ -16,10 +16,17 @@ export function trackNavigation(nav: AfterNavigate) {
 	else if (nav.from) depth++;
 }
 
-/** Back to the previous page of the app; opened directly (or after a reload), go to `fallback`. */
-export function goBack(fallback = '/') {
+/**
+ * Back to the previous page of the app; opened directly (or after a reload), go to `fallback`.
+ * `replace`: the fallback takes the place of this page in history (a shared link to a part of a
+ * page falls back to the whole page, and back from there leaves it, not returns to the part).
+ */
+export function goBack(fallback = '/', { replace = false } = {}) {
 	if (depth > 0) history.back();
-	else goto(fallback);
+	else if (replace) {
+		replacing = true;
+		goto(fallback, { replaceState: true }).finally(() => (replacing = false));
+	} else goto(fallback);
 }
 
 /** Changes the current URL (e.g. `?q=`) in place: no new history entry, back still leaves the page. */
