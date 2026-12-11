@@ -9,7 +9,7 @@
 	import { speak, stopSpeech } from '#lib/utils/speech.js';
 	import { audio2Prefs, loadAudio2Prefs, setAudio2Pref, type Audio2TextView } from '#lib/stores/audio2.svelte.js';
 	import { player } from '#lib/stores/player.svelte.js';
-	import { ui } from '#lib/stores/ui.svelte.js';
+	import { shareLink, ui } from '#lib/stores/ui.svelte.js';
 	import type { Audio2Caller, Audio2Detail, Audio2Segment } from '#lib/types/audio2.js';
 	import { audio2DetailHref, audio2ErrorHint, audio2FormatDate, highlightHtml, highlightText, plainText } from '#lib/utils/audio2.js';
 	import IconAlert from '~icons/mdi/alert-circle-outline';
@@ -28,6 +28,7 @@
 	import IconDoc from '~icons/mdi/file-document-outline';
 	import IconVoice from '~icons/mdi/account-voice';
 	import IconStop from '~icons/mdi/stop';
+	import IconShare from '~icons/mdi/share-variant';
 
 	interface Props {
 		episodeId: number | string;
@@ -276,6 +277,14 @@
 		goto(audio2DetailHref(detail.episode.id, { segmentId: seg.id, timestamp: seg.timestamp, only: true }));
 	}
 
+	/** Share the segment's own Detail page (the one segment, seeked to its timestamp). */
+	function shareSegment(seg: Audio2Segment) {
+		if (!detail) return;
+		const href = audio2DetailHref(detail.episode.id, { segmentId: seg.id, timestamp: seg.timestamp, only: true });
+		const title = [detail.episode.title, seg.timestamp_formatted].filter(Boolean).join(' ');
+		shareLink(title, new URL(href, location.origin).toString(), segmentHeading(seg));
+	}
+
 	/** The whole episode as a .txt, built from the transcript already on the page. */
 	function download() {
 		if (!detail) return;
@@ -313,11 +322,12 @@
 {/snippet}
 
 {#snippet actions(seg: Audio2Segment, label: string)}
-	<div class="mt-1 flex items-center gap-5 text-gray-600 dark:text-gray-400">
+	<div class="mt-1 flex flex-wrap items-center gap-x-4 text-gray-600 dark:text-gray-400">
 		<button class={actionBtn} onclick={() => copySegment(seg)}><IconCopy class="h-4 w-4" />Salin</button>
 		{#if !onlySegment}
 			<button class={actionBtn} onclick={() => openSegmentDetail(seg)}><IconDoc class="h-4 w-4" />Detail</button>
 		{/if}
+		<button class={actionBtn} onclick={() => shareSegment(seg)}><IconShare class="h-4 w-4" />Bagikan</button>
 		<button class="{actionBtn} {speakingId === seg.id ? 'text-gold-ink dark:text-yellow-400' : ''}" onclick={() => speakSegment(seg)}>
 			{#if speakingId === seg.id}<IconStop class="h-4 w-4" />Stop{:else}<IconVoice class="h-4 w-4" />Voice{/if}
 		</button>

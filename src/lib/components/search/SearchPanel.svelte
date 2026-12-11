@@ -25,7 +25,11 @@
 		type SearchSort
 	} from '#lib/api/searchV2.js';
 	import { audio2ErrorHint } from '#lib/utils/audio2.js';
-	import IconChevron from '~icons/mdi/chevron-right';
+	import IconArrow from '~icons/mdi/arrow-right';
+	import IconPause from '~icons/mdi/pause-circle';
+	import IconPlay from '~icons/mdi/play-circle';
+	import IconShare from '~icons/mdi/share-variant';
+	import { shareLink } from '#lib/stores/ui.svelte.js';
 	import IconClose from '~icons/mdi/close';
 	import IconPlus from '~icons/mdi/plus';
 	import IconTune from '~icons/mdi/tune-variant';
@@ -165,6 +169,50 @@
 		{ value: 'title', label: 'Judul' },
 		{ value: 'content', label: 'Isi' }
 	];
+
+	// Result cards follow the old site's SearchResultCard (masterlu/app/components/search):
+	// bold title, grey meta line, text, yellow play button when the hit has audio, arrow to the page.
+	const cardTitle = (h: SearchHit) => (h.type === 'audio2' ? h.episode.title : hitTitle(h));
+	const cardMeta = (h: SearchHit) =>
+		h.type === 'audio2'
+			? [h.episode.category.title, h.caller_label, h.timestamp_formatted].filter(Boolean).join(' · ')
+			: [hitKind(h), hitWhere(h)].filter(Boolean).join(' · ');
+	const hitKey = (h: SearchHit) => `${h.type}-${h.id}-${'category' in h && h.type.startsWith('topic1') ? h.category.id : ''}`;
+	function hitAudio(h: SearchHit): { url: string; at: number } | null {
+		if (h.type === 'audio2') return { url: h.episode.url, at: h.timestamp };
+		if (h.type === 'topic1' && h.audio?.url) return { url: h.audio.url, at: h.timestamp ?? 0 };
+		return null;
+	}
+
+	// Share one hit: its page link, with the title, meta and bracketed segment title as the text.
+	function shareHit(h: SearchHit) {
+		const title = cardTitle(h) ?? hitKind(h);
+		const text = [title, cardMeta(h), h.type === 'audio2' && h.title ? `[${h.title}]` : ''].filter(Boolean).join('\n');
+		shareLink(title, new URL(hitHref(h, q), location.origin).toString(), text);
+	}
+
+	// One player for the whole list: playing another hit stops the current one.
+	let player: HTMLAudioElement | null = null;
+	let playingKey = $state<string | null>(null);
+	function togglePlay(h: SearchHit) {
+		const a = hitAudio(h);
+		if (!a) return;
+		const key = hitKey(h);
+		if (player && playingKey === key) {
+			player.pause();
+			return;
+		}
+		player?.pause();
+		player = new Audio(a.url);
+		player.currentTime = a.at;
+		const p = player;
+		p.onplay = () => (playingKey = key);
+		p.onpause = p.onended = () => {
+			if (player === p) playingKey = null;
+		};
+		p.play().catch(() => (playingKey = null));
+	}
+	$effect(() => () => player?.pause());
 </script>
 
 {#snippet chipInput(list: 'include' | 'exclude', label: string, words: string[])}
@@ -286,20 +334,32 @@
 		<p class="px-4 pt-3 pb-1 text-sm text-gray-500 dark:text-gray-400">
 			{total.toLocaleString('id-ID')} hasil{#if loading}<IconSpinner class="ml-2 inline h-4 w-4 align-[-2px]" />{/if}
 		</p>
-		<ul class="divide-y divide-gray-200 dark:divide-gray-800">
-			{#each items as h (`${h.type}-${h.id}-${'category' in h && h.type.startsWith('topic1') ? h.category.id : ''}`)}
-				{@const title = hitTitle(h)}
-				{@const where = hitWhere(h)}
-				<li>
-					<a href={hitHref(h, q)} class="flex gap-3 px-4 py-3 hover:bg-gray-50 active:bg-gray-100 dark:hover:bg-gray-800">
-						<span class="min-w-0 flex-1">
-							<span class="block text-sm font-medium text-[#8f6d1e] dark:text-yellow-400">{hitKind(h)}</span>
-							{#if title}<span class="mt-0.5 block font-semibold text-black dark:text-white">{title}</span>{/if}
-							{#if where}<span class="block text-sm text-gray-500 dark:text-gray-400">{where}</span>{/if}
-							<span class="mt-1 line-clamp-4 text-[15px] leading-relaxed {title ? 'text-gray-700 dark:text-gray-300' : 'font-semibold text-black dark:text-white'}">{@html safeSnippet(h.snippet)}</span>
-						</span>
-						<IconChevron class="mt-1 h-5 w-5 shrink-0 text-gray-400" />
-					</a>
+		<ul class="space-y-4 px-4 pt-2">
+			{#each items as h (hitKey(h))}
+				{@const title = cardTitle(h)}
+				{@const meta = cardMeta(h)}
+				{@const audio = hitAudio(h)}
+				{@const playing = playingKey === hitKey(h)}
+				<li class="relative flex items-center gap-1 rounded-xl border border-gray-200 bg-white p-4 hover:bg-gray-50 dark:border-transparent dark:bg-gray-800 dark:hover:bg-gray-700/70">
+					<div class="min-w-0 flex-1">
+						{#if title}<h3 class="font-bold text-black dark:text-white">{title}</h3>{/if}
+						{#if meta}<p class="mt-1 text-[15px] text-gray-600 dark:text-gray-400">{meta}</p>{/if}
+						{#if h.type === 'audio2' && h.title}<p class="mt-1 text-black dark:text-gray-300">[{h.title}]</p>{/if}
+						<p class="mt-1 line-clamp-3 {title ? 'text-black dark:text-gray-300' : 'font-bold text-black dark:text-white'}">{@html safeSnippet(h.snippet)}</p>
+						<button type="button" onclick={() => shareHit(h)} aria-label="Bagikan {title ?? 'hasil'}" class="relative z-10 -ml-2 mt-1 flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm text-gray-700 hover:bg-black/5 dark:text-gray-300 dark:hover:bg-white/10">
+							<IconShare class="h-4 w-4" />Bagikan
+						</button>
+					</div>
+					<div class="flex shrink-0 items-center">
+						{#if audio}
+							<button type="button" onclick={() => togglePlay(h)} aria-label={playing ? 'Jeda audio' : 'Putar audio'} class="relative z-10 rounded-full p-2.5 hover:bg-black/10 dark:hover:bg-white/10">
+								{#if playing}<IconPause class="h-6 w-6 text-primary dark:text-yellow-400" />{:else}<IconPlay class="h-6 w-6 text-primary dark:text-yellow-400" />{/if}
+							</button>
+						{/if}
+						<a href={hitHref(h, q)} aria-label="Buka {title ?? 'hasil'}" class="p-2.5 after:absolute after:inset-0 after:rounded-xl">
+							<IconArrow class="h-6 w-6 text-black dark:text-white" />
+						</a>
+					</div>
 				</li>
 			{/each}
 		</ul>

@@ -187,7 +187,7 @@
 	// Same components as the old site's search (masterlu/app/pages/search.vue): yellow chip when chosen,
 	// white chip with a grey border otherwise; plain bordered selects like the app's other forms.
 	const chipCls = (on: boolean) =>
-		`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 font-medium transition-colors ${on ? 'border-primary bg-primary text-black dark:border-yellow-500 dark:bg-yellow-500' : 'border-gray-300 bg-white text-black hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700'}`;
+		`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full whitespace-nowrap border px-4 font-medium transition-colors ${on ? 'border-primary bg-primary text-black dark:border-yellow-500 dark:bg-yellow-500' : 'border-gray-300 bg-white text-black hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700'}`;
 	const selectCls =
 		'min-h-11 min-w-0 max-w-full rounded-md border border-gray-300 bg-white py-0 pr-8 pl-3 text-black focus:border-primary focus:ring-2 focus:ring-primary dark:border-gray-600 dark:bg-gray-800 dark:text-white';
 	const fieldLabel = 'flex min-w-0 items-center gap-2 font-medium text-black dark:text-white';
@@ -237,7 +237,7 @@
 					</button>
 				{/each}
 			</div>
-			<div class="flex flex-wrap gap-2 px-4 py-2.5">
+			<div class="scrollbar-hide flex gap-2 overflow-x-auto px-4 py-2.5">
 				{#each groupOptions as o (o.id)}
 					<button onclick={() => chooseOpt(o)} disabled={o.soon} aria-pressed={optId === o.id} class="{chipCls(optId === o.id)} disabled:opacity-50">
 						{o.label}{#if o.soon}<span class="text-sm font-normal text-gray-500 dark:text-gray-400">(segera)</span>{/if}
@@ -246,8 +246,9 @@
 			</div>
 
 			<!-- Filters of the chosen option -->
-			<div class="flex flex-wrap items-center gap-2 px-4 pb-3">
+			<div class="flex flex-col gap-2 pb-3">
 				{#if opt.kind === 'audio'}
+					<div class="scrollbar-hide flex gap-2 overflow-x-auto px-4">
 					{#each AUDIO_CATEGORIES as c (c.id)}
 						{@const on = cats.includes(c.id)}
 						{@const n = catCount(c.id)}
@@ -255,7 +256,8 @@
 							{c.title}{#if n != null}<span class="text-sm font-normal">({n.toLocaleString('id-ID')})</span>{/if}
 						</button>
 					{/each}
-					<label class={fieldLabel}>
+					</div>
+					<label class="{fieldLabel} px-4">
 						Tahun
 						<select bind:value={year} class="{selectCls}">
 							<option value="">Semua</option>
@@ -266,7 +268,7 @@
 						</select>
 					</label>
 				{:else if opt.kind === 'topics' && !opt.soon}
-					<label class={fieldLabel}>
+					<label class="{fieldLabel} px-4">
 						{opt.topics?.label ?? 'Topik'}
 						<select bind:value={topic} onchange={() => (category = '')} class="{selectCls}">
 							<option value="">Semua</option>
@@ -274,7 +276,7 @@
 						</select>
 					</label>
 					{#if opt.id === 'ensiklopedia' && topic}
-						<label class={fieldLabel}>
+						<label class="{fieldLabel} px-4">
 							Kategori
 							<select bind:value={category} class="{selectCls} max-w-[16rem]">
 								<option value="">Semua</option>
@@ -283,16 +285,18 @@
 						</label>
 					{/if}
 				{:else if opt.kind === 'video'}
+					<div class="scrollbar-hide flex gap-2 overflow-x-auto px-4">
 					<button onclick={() => (section = '')} aria-pressed={!section} class={chipCls(!section)}>Semua bagian</button>
 					{#each facets?.sections ?? [] as s (s.id ?? 'none')}
 						{#if s.id != null}
-							<button onclick={() => (section = section === String(s.id) ? '' : String(s.id))} aria-pressed={section === String(s.id)} class="{chipCls(section === String(s.id))} text-left">
+							<button onclick={() => (section = section === String(s.id) ? '' : String(s.id))} aria-pressed={section === String(s.id)} class={chipCls(section === String(s.id))}>
 								{s.title}<span class="text-sm font-normal">({s.count})</span>
 							</button>
 						{/if}
 					{/each}
+					</div>
 				{:else if opt.kind === 'books'}
-					<label class={fieldLabel}>
+					<label class="{fieldLabel} px-4">
 						Buku
 						<select bind:value={book} class="{selectCls} max-w-[18rem]">
 							<option value="">Semua</option>
