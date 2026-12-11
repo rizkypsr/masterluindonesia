@@ -2,6 +2,7 @@
 	import { goBack as appBack } from '#lib/stores/nav.svelte.js';
 	import { browser } from '$app/env';
 	import { page } from '$app/state';
+	import { onMount } from 'svelte';
 	import Seo from '#lib/components/Seo.svelte';
 	import EpisodeView from '#lib/components/audio2/EpisodeView.svelte';
 	import { audio2JsonLd, audio2SeoDescription, audio2SeoTitle } from '#lib/seo.js';
@@ -18,8 +19,13 @@
 	let loaded = $state<Audio2Detail | null>(null);
 	const detail = $derived(data.detail ?? (loaded && String(loaded.episode.id) === episodeId ? loaded : null));
 
-	// Deep link: ?t=seconds&segment=id&only=1. Read in the browser only (prerendered pages have no query).
-	const query = $derived(browser ? page.url.searchParams : new URLSearchParams());
+	// Deep link: ?t=seconds&segment=id&only=1. The prerendered HTML has no query (whole episode), so
+	// the first client render must match it: read the query only after mount, which remounts the view
+	// below with the segment. Reading it during hydration made Svelte keep the server's first segment's
+	// text under the shared segment's number (a shared link showed the wrong answer).
+	let hydrated = $state(false);
+	onMount(() => (hydrated = true));
+	const query = $derived(browser && hydrated ? page.url.searchParams : new URLSearchParams());
 	const optionalNumber = (v: string | null) => {
 		if (v === null || v === '') return null;
 		const n = Number(v);
