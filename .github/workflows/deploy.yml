@@ -5,7 +5,8 @@
 #   SSH_PORT         e.g. 65002
 #   SSH_USER         e.g. u523023642
 #   SSH_PRIVATE_KEY  private key whose public half is in the hosting's authorized SSH keys
-#   DEPLOY_PATH      target folder, e.g. domains/masterluindonesia.com/public_html
+#
+# Target folder is fixed below (DEPLOY_PATH env): masterluindonesia.com's public_html.
 #
 # The build prerenders /audio and every Audio 2 episode with a transcript from the production API,
 # so new transcripts reach the static HTML and the sitemap only after a run: the nightly schedule
@@ -14,7 +15,7 @@ name: Deploy
 
 on:
   push:
-    branches: [v2]
+    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: '0 19 * * *' # 02:00 WIB
@@ -55,15 +56,23 @@ jobs:
           fi
           ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" >> ~/.ssh/known_hosts
 
-      # No --delete: files the build no longer makes stay on the server, and nothing else in the
-      # folder is touched. The new index.html / _app files overwrite the old ones.
+      # --delete removes files the build no longer makes (old Nuxt pages, stale chunks), but nothing
+      # is lost: every deleted or overwritten file is moved to ~/deploy-backups/<run>/ (kept 7 days).
+      # cms/ (cms.masterluindonesia.com lives there) and .well-known/ are excluded, so never touched.
       - name: Upload build/
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_USER: ${{ secrets.SSH_USER }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PATH: domains/masterluindonesia.com/public_html
         run: |
-          rsync -az --stats \
-            -e "ssh -i ~/.ssh/deploy_key -p $SSH_PORT -o BatchMode=yes -o IdentitiesOnly=yes" \
+          SSH="ssh -i ~/.ssh/deploy_key -p $SSH_PORT -o BatchMode=yes -o IdentitiesOnly=yes"
+          BACKUP="deploy-backups/$(date -u +%Y%m%d-%H%M%S)-${GITHUB_RUN_ID}"
+          # --backup-dir is relative to the destination: ../../../ = the account's home folder.
+          $SSH "$SSH_USER@$SSH_HOST" "mkdir -p ~/$BACKUP"
+          rsync -az --stats --delete \
+            --exclude=/cms/ --exclude=/.well-known/ \
+            --backup --backup-dir="../../../$BACKUP" \
+            -e "$SSH" \
             build/ "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/"
+          $SSH "$SSH_USER@$SSH_HOST" 'find ~/deploy-backups -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec rm -rf {} +'
