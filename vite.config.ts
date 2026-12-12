@@ -2,9 +2,50 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import Icons from 'unplugin-icons/vite';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
-export default defineConfig({
+// Content Security Policy, emitted by SvelteKit as a <meta http-equiv> tag in every page (the site is
+// static files, so there are no per-request headers to carry it; static/.htaccess adds the
+// header-only parts such as frame-ancestors). SvelteKit hashes the scripts it generates itself; the
+// two inline scripts in src/app.html are hashed here, so editing one keeps the policy in step.
+const appHtmlScriptHashes = [...readFileSync('src/app.html', 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+	([, body]) => `sha256-${createHash('sha256').update(body).digest('base64')}`
+);
+
+type Csp = NonNullable<NonNullable<Parameters<typeof sveltekit>[0]>['csp']>;
+
+function csp(mode: string): Csp {
+	const env = loadEnv(mode, process.cwd(), 'VITE_');
+	const api = new URL(env.VITE_API_BASE_URL || 'https://api.mpermai.my.id/api', 'http://localhost').origin;
+	const dev = mode === 'development';
+	return {
+		mode: 'hash',
+		// Plain strings here; SvelteKit's typed union of sources is too narrow for host lists.
+		directives: {
+			'default-src': ['self'],
+			// YouTube IFrame API (video player) and Google Identity Services (sign-in).
+			'script-src': ['self', ...appHtmlScriptHashes, 'https://www.youtube.com', 'https://s.ytimg.com', 'https://accounts.google.com/gsi/client'],
+			// Inline styles stay allowed: style="" attributes are used throughout, and with
+			// 'unsafe-inline' present SvelteKit adds no style hashes (which would cancel it).
+			'style-src': ['self', 'unsafe-inline', 'https://fonts.googleapis.com', 'https://accounts.google.com/gsi/style'],
+			'font-src': ['self', 'data:', 'https://fonts.gstatic.com'],
+			// Covers, CMS images, thumbnails and audio come from several hosts, all over https.
+			'img-src': ['self', 'data:', 'blob:', 'https:'],
+			'media-src': ['self', 'blob:', 'https:'],
+			'connect-src': ['self', api, 'https://accounts.google.com', ...(dev ? ['ws:'] : [])],
+			'frame-src': ['https://www.youtube-nocookie.com', 'https://www.youtube.com', 'https://accounts.google.com'],
+			'worker-src': ['self', 'blob:'],
+			'manifest-src': ['self'],
+			'object-src': ['none'],
+			'base-uri': ['self'],
+			'form-action': ['self']
+		} as unknown as Csp['directives']
+	};
+}
+
+export default defineConfig(({ mode }) => ({
 	plugins: [
 		tailwindcss(),
 		sveltekit({
@@ -21,7 +62,8 @@ export default defineConfig({
 			// The site origin; prerendering uses it as `url.origin`, which is what the API's CORS check sees.
 			// Inline the global CSS (~38 KB, ~7 KB gzip) so it does not block the first render.
 			inlineStyleThreshold: 40_000,
-			paths: { origin: process.env.VITE_SITE_URL || 'https://masterluindonesia.com' }
+			paths: { origin: process.env.VITE_SITE_URL || 'https://masterluindonesia.com' },
+			csp: csp(mode)
 		}),
 		// Icons are compiled into the bundle per import (`~icons/mdi/play`), never fetched at runtime.
 		Icons({ compiler: 'svelte' })
@@ -34,4 +76,4 @@ export default defineConfig({
 		proxy: { '/api': { target: process.env.API_PROXY_TARGET || 'http://localhost:3000', changeOrigin: true } }
 	},
 	preview: { port: 3001, strictPort: true }
-});
+}));

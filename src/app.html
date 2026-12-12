@@ -12,7 +12,7 @@
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
 		<!-- Inter, loaded without blocking render (same as the Nuxt app) -->
-		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&display=swap" media="print" onload="this.media='all'" />
+		<link id="font-inter" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&display=swap" media="print" />
 		<link rel="preconnect" href="https://api.mpermai.my.id" crossorigin="anonymous" />
 		<!-- Video thumbnails (the player shows one until it is played) -->
 		<link rel="preconnect" href="https://i.ytimg.com" />
@@ -33,6 +33,13 @@
 		</script>
 		<script>
 			// Apply the saved theme before first paint (no flash). Default light, like the Nuxt app.
+			// Also switch the font stylesheet on once loaded (an inline onload="" is blocked by the CSP).
+			(function () {
+				var l = document.getElementById('font-inter');
+				if (!l) return;
+				if (l.sheet) l.media = 'all';
+				else l.addEventListener('load', function () { l.media = 'all'; });
+			})();
 			try {
 				document.documentElement.classList.toggle('dark', localStorage.getItem('theme') === 'dark');
 			} catch {}
