@@ -7,7 +7,6 @@
 	import { goBack } from '#lib/stores/nav.svelte.js';
 
 	const titles: Record<string, string> = {
-		chatbot: 'Chatbot',
 		'chat-faq-manager': 'Chat FAQ',
 		'chat-admin-queue': 'Antrian Jawaban'
 	};
