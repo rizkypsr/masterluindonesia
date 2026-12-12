@@ -13,6 +13,8 @@
 	import type { SearchFacets, SearchFilters, SearchIn, SearchKind, SearchSort } from '#lib/api/searchV2.js';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import IconClose from '~icons/mdi/close-circle';
+	import IconShare from '~icons/mdi/share-variant';
+	import { shareLink } from '#lib/utils/share.js';
 
 	type GroupId = 'tanya' | 'cerita' | 'ceramah';
 	interface Opt {
@@ -174,7 +176,7 @@
 	const catCount = (id: number) => facets?.categories?.find((c) => c.id === id)?.count;
 
 	// ---------------- URL ----------------
-	$effect(() => {
+	const query = $derived.by(() => {
 		const p = new URLSearchParams();
 		if (q.trim()) p.set('q', q.trim());
 		if (optId !== 'audio') p.set('opt', optId);
@@ -184,7 +186,10 @@
 		if (sort !== 'relevance') p.set('sort', sort);
 		if (cats.length) p.set('cat', cats.join(','));
 		for (const [k, v] of Object.entries({ year, topic, category, section, book })) if (v) p.set(k, v);
-		const s = p.toString();
+		return p.toString();
+	});
+	$effect(() => {
+		const s = query;
 		untrack(() => {
 			if (`?${s}` !== location.search && (s || location.search)) replaceState(`/search${s ? `?${s}` : ''}`, {});
 		});
@@ -202,6 +207,14 @@
 		q = draft;
 		(document.activeElement as HTMLElement | null)?.blur();
 	}
+	// Share this search: the link carries the words, the option and every filter, so it opens the same results.
+	function shareSearch() {
+		clearTimeout(typing);
+		q = draft;
+		const words = q.trim();
+		shareLink(`Hasil pencarian "${words}" di ${opt.label} · Master Lu Indonesia`, `${location.origin}/search?${query}`);
+	}
+
 	function clearQ() {
 		clearTimeout(typing);
 		draft = q = '';
@@ -220,7 +233,15 @@
 <Seo title={q.trim() ? `Cari "${q.trim()}"` : 'Pencarian'} path="/search" noindex />
 
 <div class="flex h-full flex-col bg-white dark:bg-gray-900">
-	<PageHeader title="Pencarian" back={() => goBack('/')} />
+	<PageHeader title="Pencarian" back={() => goBack('/')}>
+		{#snippet actions()}
+			{#if draft.trim() && !opt.soon}
+				<button aria-label="Bagikan hasil pencarian" title="Bagikan hasil pencarian" onclick={shareSearch} class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-700">
+					<IconShare class="h-6 w-6 text-black dark:text-white" aria-hidden="true" />
+				</button>
+			{/if}
+		{/snippet}
+	</PageHeader>
 
 	<div class="min-h-0 flex-1 overflow-y-auto">
 		<div class="bg-white px-4 pt-3 pb-2 dark:bg-gray-900">
