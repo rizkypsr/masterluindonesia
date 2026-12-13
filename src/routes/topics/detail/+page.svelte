@@ -188,7 +188,7 @@
 	}
 </script>
 
-<Seo {title} path="/topics/detail" description="{title}: tanya jawab Master Lu Jun Hong dalam Ensiklopedia, lengkap dengan audio dan transkrip." />
+<Seo {title} path="/topics/detail" description="{title} menurut Xin Ling Fa Men (XLFM): tanya jawab Master Lu Jun Hong dalam Ensiklopedia, lengkap dengan audio dan transkrip." />
 
 <div class="relative flex h-full flex-col bg-gray-50 dark:bg-gray-900">
 	<PageHeader {title} back={() => goBack('/topics')}>

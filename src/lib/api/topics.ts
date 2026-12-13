@@ -50,9 +50,10 @@ export interface TopicContent {
 	audio?: TopicAudio | null;
 }
 
-export const fetchTopics = (limit?: number) =>
-	api<Topic[]>('/topics', { query: { limit } }).then((list) => [...list].sort((a, b) => a.seq - b.seq));
-export const fetchTopicCategories = (topicId: number | string) => api<TopicCategory[]>(`/topics/category/${topicId}`);
+export const fetchTopics = (limit?: number, f?: typeof fetch) =>
+	api<Topic[]>('/topics', { query: { limit }, fetch: f }).then((list) => [...list].sort((a, b) => a.seq - b.seq));
+export const fetchTopicCategories = (topicId: number | string, f?: typeof fetch) =>
+	api<TopicCategory[]>(`/topics/category/${topicId}`, { fetch: f });
 export const fetchTopicContents = (subId: number | string) => api<TopicContent[]>(`/topics/content/${subId}`);
 
 // ---------------- Topik 2 / Topik 3 ----------------

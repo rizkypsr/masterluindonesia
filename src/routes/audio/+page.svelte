@@ -366,7 +366,7 @@
 	const headBtn = 'relative flex h-11 w-11 items-center justify-center rounded-xl text-black hover:bg-gray-100 dark:text-white dark:hover:bg-gray-700';
 </script>
 
-<Seo title="Audio Master Lu dengan transkrip" description="Dengarkan audio Tanya Jawab, Shuohua, dan Totem Master Lu per tahun atau per kategori, lengkap dengan transkrip bahasa Indonesia per penelepon." path="/audio" />
+<Seo title="Audio Master Lu dengan transkrip" description="Dengarkan audio Tanya Jawab, Shuohua, dan Totem Master Lu Jun Hong (Xin Ling Fa Men / XLFM) per tahun atau per kategori, lengkap dengan transkrip bahasa Indonesia per penelepon." path="/audio" />
 
 {#snippet searchBox()}
 	{#if canSearch}

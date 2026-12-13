@@ -82,7 +82,7 @@
 
 <Seo
 	title="Master Lu Indonesia | Audio, Video, dan Buku Xin Ling Fa Men"
-	description="Master Lu Indonesia: audio tanya jawab dan Shuohua Master Lu Jun Hong dengan transkrip bahasa Indonesia, video bersubtitle, buku, dan paritta Xin Ling Fa Men."
+	description="Master Lu Indonesia: audio tanya jawab dan Shuohua Master Lu Jun Hong dengan transkrip bahasa Indonesia, video bersubtitle, buku, dan paritta Xin Ling Fa Men (XLFM)."
 	path="/"
 	jsonLd={homeJsonLd()}
 />

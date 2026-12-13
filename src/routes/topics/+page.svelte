@@ -35,7 +35,7 @@
 	onMount(load);
 </script>
 
-<Seo title="Ensiklopedia" path="/topics" description="Ensiklopedia tanya jawab Master Lu Jun Hong, dikelompokkan per topik." />
+<Seo title="Ensiklopedia" path="/topics" description="Ensiklopedia Xin Ling Fa Men (XLFM): tanya jawab Master Lu Jun Hong, dikelompokkan per topik seperti penafsiran mimpi, sebab akibat, penyakit, dan Xiao Fang Zi." />
 
 <div class="flex h-full flex-col bg-white dark:bg-gray-900">
 	<PageHeader title="Ensiklopedia" back={() => goBack('/')}>

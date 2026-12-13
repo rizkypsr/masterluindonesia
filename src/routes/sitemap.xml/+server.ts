@@ -1,7 +1,8 @@
-// Built once at build time (prerendered to build/sitemap.xml): main pages (home, Audio, Video, Buku, Ensiklopedia), the guides, every book and chapter, plus every Audio 2 episode
+// Built once at build time (prerendered to build/sitemap.xml): main pages (home, Audio, Video, Buku, Ensiklopedia), the Ensiklopedia topics, the guides, every book and chapter, plus every Audio 2 episode
 // with a transcript. Episodes without a transcript are left out (thin pages).
 import { listTranscriptEpisodes } from '#lib/api/audio2.js';
 import { listBooksAndChapters } from '#lib/api/books.js';
+import { fetchTopics } from '#lib/api/topics.js';
 import { SITE_URL } from '#lib/seo.js';
 import type { RequestHandler } from './$types';
 
@@ -28,13 +29,14 @@ export const prerender = true;
 const escapeXml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export const GET: RequestHandler = async ({ fetch }) => {
-	const [episodes, books] = await Promise.all([listTranscriptEpisodes(fetch), listBooksAndChapters()]);
+	const [episodes, books, topics] = await Promise.all([listTranscriptEpisodes(fetch), listBooksAndChapters(), fetchTopics()]);
 	const urls = [
 		{ loc: `${SITE_URL}/` },
 		{ loc: `${SITE_URL}/audio` },
 		{ loc: `${SITE_URL}/video` },
 		{ loc: `${SITE_URL}/books` },
 		{ loc: `${SITE_URL}/topics` },
+		...topics.map((t) => ({ loc: `${SITE_URL}/topics/${t.id}` })),
 		...GUIDES.map((p) => ({ loc: `${SITE_URL}${p}` })),
 		...episodes.map((e) => ({ loc: `${SITE_URL}/audio2/${e.id}` })),
 		...books.bookIds.map((id) => ({ loc: `${SITE_URL}/books/${id}` })),

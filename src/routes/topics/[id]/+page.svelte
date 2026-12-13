@@ -2,7 +2,8 @@
 	// Port of the Nuxt pages/topics/[id].vue: the categories of one Ensiklopedia topic and their
 	// sub-categories (each opens /topics/detail). Filter by title, share a category (?categoryId=
 	// scrolls to it), zoom FAB.
-	import { tick, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
+	import { browser } from '$app/env';
 	import { page } from '$app/state';
 	import { goBack, replaceUrl } from '#lib/stores/nav.svelte.js';
 	import { shareLink } from '#lib/stores/ui.svelte.js';
@@ -18,16 +19,25 @@
 	import IconShare from '~icons/mdi/share-variant';
 	import IconChevron from '~icons/mdi/chevron-right';
 	import IconFolder from '~icons/mdi/folder-outline';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 
 	const id = $derived(page.params.id ?? '');
-	const title = $derived(page.url.searchParams.get('title') || 'Ensiklopedia');
+	// The topic list's title (prerendered); `?title=` only for a topic the build did not know. The query
+	// string is read in the browser only: a prerendered page has none.
+	const title = $derived(data.title || (browser ? page.url.searchParams.get('title') : '') || 'Ensiklopedia');
 
-	let categories = $state<TopicCategory[] | null>(null);
+	// svelte-ignore state_referenced_locally
+	let categories = $state<TopicCategory[] | null>(data.categories);
 	let error = $state('');
 	let query = $state('');
-	const initialQ = page.url.searchParams.get('q') ?? '';
-	let searched = $state(initialQ);
-	if (initialQ) query = initialQ;
+	let searched = $state('');
+	// After hydration (the prerendered HTML has no search): a search kept in the URL.
+	onMount(() => {
+		const q = page.url.searchParams.get('q') ?? '';
+		if (q) query = searched = q;
+	});
 
 	// Keep the search in the URL, so coming back from a result shows the results again.
 	$effect(() => {
@@ -56,11 +66,13 @@
 	async function load(topicId: string) {
 		const req = ++loadId;
 		error = '';
-		categories = null;
+		// The page's load already has them (prerendered, or fetched on navigation).
+		const preloaded = data.categories && data.id === topicId ? data.categories : null;
+		if (!preloaded) categories = null;
 		try {
-			const data = await fetchTopicCategories(topicId);
+			const list = preloaded ?? (await fetchTopicCategories(topicId));
 			if (req !== loadId) return;
-			categories = data;
+			categories = list;
 			const target = page.url.searchParams.get('categoryId');
 			if (target) {
 				await tick();
@@ -87,7 +99,7 @@
 	const subHref = (subId: number, subTitle: string) => `/topics/detail?subId=${subId}&title=${encodeURIComponent(subTitle)}`;
 </script>
 
-<Seo {title} path="/topics/{id}" description="{title}: tanya jawab Master Lu Jun Hong dalam Ensiklopedia." />
+<Seo title="{title} - Ensiklopedia XLFM" path="/topics/{id}" description="{title} menurut Xin Ling Fa Men (XLFM): tanya jawab Master Lu Jun Hong dalam Ensiklopedia Master Lu Indonesia." />
 
 <div class="relative flex h-full flex-col bg-white dark:bg-gray-900">
 	<PageHeader {title} back={() => goBack('/topics')}>

@@ -7,7 +7,7 @@ export const SITE_NAME = 'Master Lu Indonesia';
 /** Beranda: the site name Google shows in results, with the spelling people also type. */
 // What the site is, for search engines (the home page shows no such paragraph).
 const SITE_DESCRIPTION =
-	'Master Lu Indonesia adalah situs berbahasa Indonesia untuk mempelajari Xin Ling Fa Men, ajaran Buddhis yang dibabarkan Master Lu Jun Hong: audio tanya jawab dengan transkrip, video bersubtitle, buku, dan panduan paritta.';
+	'Master Lu Indonesia adalah situs berbahasa Indonesia untuk mempelajari Xin Ling Fa Men (XLFM), ajaran Buddhis yang dibabarkan Master Lu Jun Hong: audio tanya jawab dengan transkrip, video bersubtitle, buku, dan panduan paritta.';
 
 export function homeJsonLd() {
 	return {
@@ -17,6 +17,7 @@ export function homeJsonLd() {
 		url: `${SITE_URL}/`,
 		name: SITE_NAME,
 		alternateName: ['MasterLu Indonesia', 'masterluindonesia.com'],
+		keywords: 'Xin Ling Fa Men, XLFM, Master Lu Jun Hong, Guan Yin Citta',
 		description: SITE_DESCRIPTION,
 		inLanguage: 'id',
 		about: { '@type': 'Person', name: 'Master Lu Jun Hong', alternateName: ['Lu Jun Hong', 'Master Jun Hong Lu'] },
@@ -58,7 +59,7 @@ export function audio2SeoTitle(d: Audio2Detail) {
 export function audio2SeoDescription(d: Audio2Detail) {
 	const topics = segmentTopics(d);
 	const when = audio2FormatDate(d.episode.aired_on);
-	const lead = `Transkrip ${d.category.title}${when ? ` ${when}` : ''} Master Lu`;
+	const lead = `Transkrip ${d.category.title}${when ? ` ${when}` : ''} Master Lu (XLFM)`;
 	if (topics.length) return clip(`${lead}: ${topics.join('; ')}`, 158);
 	const first = d.callers.flatMap((c) => c.segments)[0];
 	return clip(first ? `${lead}. ${plainText(first.content)}` : `${lead} (${d.episode.title}).`, 158);
