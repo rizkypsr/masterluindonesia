@@ -12,18 +12,24 @@
 	import IconShare from '~icons/mdi/share-variant';
 	import IconChevron from '~icons/mdi/chevron-right';
 	import IconFolder from '~icons/mdi/folder-outline';
+	import type { PageProps } from './$types';
 
-	let topics = $state<Topic[] | null>(null);
+	let { data }: PageProps = $props();
+
+	// svelte-ignore state_referenced_locally
+	let topics = $state<Topic[] | null>(data.topics);
 	let error = $state('');
 
 	async function load() {
 		error = '';
-		topics = null;
+		// The list from the build stays on screen while the fresh one loads (and if loading fails).
+		const shown = !!topics?.length;
+		if (!shown) topics = null;
 		try {
 			topics = await fetchTopics();
 		} catch (e) {
 			console.error('Failed to load topics', e);
-			error = audio2ErrorHint(e);
+			if (!shown) error = audio2ErrorHint(e);
 		}
 	}
 	onMount(load);

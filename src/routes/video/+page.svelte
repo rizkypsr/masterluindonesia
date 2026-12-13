@@ -11,6 +11,9 @@
 	import IconUp from '~icons/mdi/chevron-up';
 	import IconDown from '~icons/mdi/chevron-down';
 	import IconShare from '~icons/mdi/share-variant';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 
 	const BANNER =
 		'/img/main-image-audio-screen.1520aac4.webp';
@@ -27,7 +30,10 @@
 		}
 	}
 
-	let categories = $state<VideoMenuRoot[] | null>(typeof localStorage === 'undefined' ? null : readCache());
+	// The list from the build (prerendered HTML) comes first, so hydration matches the page; the cache is
+	// for when there is none.
+	// svelte-ignore state_referenced_locally
+	let categories = $state<VideoMenuRoot[] | null>(data.menu ?? (typeof localStorage === 'undefined' ? null : readCache()));
 	let error = $state<string | null>(null);
 	let searchQuery = $state('');
 	let expanded = $state<number[]>([]);

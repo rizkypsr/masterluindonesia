@@ -1,6 +1,10 @@
 # Unknown addresses: the app shell (it shows "Halaman tidak ditemukan") with a real 404 status.
 ErrorDocument 404 /200.html
 
+# Prerendered pages with client data have a folder of the same name (books.html + books/__data.json):
+# no automatic /books → /books/ redirect, the rules below serve books.html for /books.
+DirectorySlash Off
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
@@ -12,6 +16,9 @@ ErrorDocument 404 /200.html
 
   # Episodes live in the audio2/ folder, which has no page of its own.
   RewriteRule ^audio2/?$ /audio [R=301,L]
+
+  # Pages that are also a folder (see DirectorySlash above), with or without the trailing slash.
+  RewriteRule ^(books|topics|video)/?$ $1.html [L]
 
   # Prerendered pages are written as `<path>.html` (e.g. /audio2/1735 → audio2/1735.html): serve them
   # before the SPA fallback, so crawlers get the full HTML.

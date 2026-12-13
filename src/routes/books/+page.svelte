@@ -15,11 +15,15 @@
 	import IconShare from '~icons/mdi/share-variant';
 	import IconBook from '~icons/mdi/book-open-variant';
 	import IconLoading from '~icons/mdi/loading';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 
 	const BANNER =
 		'/img/buku-page-banner.a4c3e8b8.webp';
 
-	let categories = $state<BookCategory[] | null>(null);
+	// svelte-ignore state_referenced_locally
+	let categories = $state<BookCategory[] | null>(data.categories?.map((c) => ({ ...c, book: c.book ?? [] })) ?? null);
 	let failed = $state(false);
 	let searchQuery = $state('');
 	let container = $state<HTMLElement | null>(null);
@@ -37,21 +41,32 @@
 	});
 
 	async function load() {
-		categories = null;
+		// The list from the build stays on screen while the fresh one loads (and if loading fails).
+		const shown = !!categories?.length;
+		if (!shown) categories = null;
 		failed = false;
 		try {
 			categories = ((await fetchBookCategories()) ?? []).map((c) => ({ ...c, book: c.book ?? [] }));
 		} catch (e) {
 			console.error('Failed to load books', e);
-			failed = true;
-			categories = [];
+			if (!shown) {
+				failed = true;
+				categories = [];
+			}
 		}
 	}
 
 	onMount(async () => {
+		const shown = !!categories?.length;
+		if (shown) {
+			await tick();
+			restoreScroll();
+		}
 		await load();
-		await tick();
-		restoreScroll();
+		if (!shown) {
+			await tick();
+			restoreScroll();
+		}
 	});
 
 	function restoreScroll() {
