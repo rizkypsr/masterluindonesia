@@ -5,6 +5,10 @@ export const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://masterluindon
 export const SITE_NAME = 'Master Lu Indonesia';
 
 /** Beranda: the site name Google shows in results, with the spelling people also type. */
+// What the site is, for search engines (the home page shows no such paragraph).
+const SITE_DESCRIPTION =
+	'Master Lu Indonesia adalah situs berbahasa Indonesia untuk mempelajari Xin Ling Fa Men, ajaran Buddhis yang dibabarkan Master Lu Jun Hong: audio tanya jawab dengan transkrip, video bersubtitle, buku, dan panduan paritta.';
+
 export function homeJsonLd() {
 	return {
 		'@context': 'https://schema.org',
@@ -13,13 +17,16 @@ export function homeJsonLd() {
 		url: `${SITE_URL}/`,
 		name: SITE_NAME,
 		alternateName: ['MasterLu Indonesia', 'masterluindonesia.com'],
+		description: SITE_DESCRIPTION,
 		inLanguage: 'id',
+		about: { '@type': 'Person', name: 'Master Lu Jun Hong', alternateName: ['Lu Jun Hong', 'Master Jun Hong Lu'] },
 		publisher: {
 			'@type': 'Organization',
 			'@id': `${SITE_URL}/#organization`,
 			name: SITE_NAME,
 			url: `${SITE_URL}/`,
-			logo: `${SITE_URL}/web-app-manifest-512x512.png`
+			logo: `${SITE_URL}/web-app-manifest-512x512.png`,
+			description: SITE_DESCRIPTION
 		}
 	};
 }

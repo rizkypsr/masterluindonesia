@@ -12,7 +12,6 @@
 	import { fetchHomeMedia, fetchLatestBooks } from '#lib/api/home.js';
 	import Carousel from './Carousel.svelte';
 	import HomeTopics from './HomeTopics.svelte';
-	import HomeAbout from './HomeAbout.svelte';
 	import IconSpinner from '~icons/svg-spinners/ring-resize';
 
 	/** `initial`: what was fetched at build time (prerendered page), shown until the fresh list arrives. */
@@ -83,7 +82,6 @@
 		<HomeTopics />
 	</div>
 {/if}
-<HomeAbout />
 
 <style>
 	.custom-scrollbar {
