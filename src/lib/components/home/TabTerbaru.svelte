@@ -12,26 +12,31 @@
 	import { fetchHomeMedia, fetchLatestBooks } from '#lib/api/home.js';
 	import Carousel from './Carousel.svelte';
 	import HomeTopics from './HomeTopics.svelte';
+	import HomeAbout from './HomeAbout.svelte';
 	import IconSpinner from '~icons/svg-spinners/ring-resize';
 
-	let data = $state(cache);
+	/** `initial`: what was fetched at build time (prerendered page), shown until the fresh list arrives. */
+	let { initial = null }: { initial?: { media: MediaItem[]; books: Book[] } | null } = $props();
+
+	// svelte-ignore state_referenced_locally
+	let data = $state(cache ?? initial);
 	let failed = $state(false);
 
 	async function load() {
 		failed = false;
 		const [media, books] = await Promise.allSettled([fetchHomeMedia(), fetchLatestBooks()]);
 		if (media.status === 'rejected' && books.status === 'rejected') {
-			failed = true;
+			failed = !data;
 			return;
 		}
 		data = cache = {
-			media: media.status === 'fulfilled' ? media.value : [],
-			books: books.status === 'fulfilled' ? books.value : []
+			media: media.status === 'fulfilled' ? media.value : (data?.media ?? []),
+			books: books.status === 'fulfilled' ? books.value : (data?.books ?? [])
 		};
 	}
 
 	onMount(() => {
-		if (!data) load();
+		if (!cache) load();
 	});
 </script>
 
@@ -78,6 +83,7 @@
 		<HomeTopics />
 	</div>
 {/if}
+<HomeAbout />
 
 <style>
 	.custom-scrollbar {

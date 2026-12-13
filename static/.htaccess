@@ -1,6 +1,17 @@
+# Unknown addresses: the app shell (it shows "Halaman tidak ditemukan") with a real 404 status.
+ErrorDocument 404 /200.html
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
+
+  # One address for the site: www goes to the bare domain.
+  RewriteCond %{HTTP_HOST} ^www\.masterluindonesia\.com$ [NC]
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteRule ^(.*)$ https://masterluindonesia.com/$1 [R=301,L]
+
+  # Episodes live in the audio2/ folder, which has no page of its own.
+  RewriteRule ^audio2/?$ /audio [R=301,L]
 
   # Prerendered pages are written as `<path>.html` (e.g. /audio2/1735 → audio2/1735.html): serve them
   # before the SPA fallback, so crawlers get the full HTML.
@@ -8,12 +19,11 @@
   RewriteCond %{REQUEST_FILENAME}.html -f
   RewriteRule ^(.+)$ $1.html [L]
 
-  # If the requested resource exists as a file or directory, serve it
+  # Client-only routes: the app shell. First path segment of every folder in src/routes, plus the two
+  # "segera hadir" pages of [...rest]. A NEW TOP-LEVEL ROUTE MUST BE ADDED HERE, or it answers 404.
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
-
-  # Otherwise, redirect all requests to index.html for SPA routing
-  RewriteRule . /index.html [L]
+  RewriteRule ^(ai-voice-guide|article-history|audio|audio2|book|bookmark|bookmark-manager|books|chat-admin-queue|chat-faq-manager|chatbot|edukasi|lainnya|paritta|public-bookmarks|saldo|search|shared|tentang|topics|topics2|topics3|video)(/|$) /200.html [L]
 </IfModule>
 
 <IfModule mod_headers.c>

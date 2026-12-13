@@ -3,6 +3,8 @@
 	let lastTab = 'terbaru';
 	// Its scroll offset too, restored when the user comes back (KeepAlive kept the scrolled tab).
 	let lastScroll = 0;
+	// False only while the prerendered page is being hydrated: the first render must then match its HTML.
+	let mounted = false;
 </script>
 
 <script lang="ts">
@@ -18,6 +20,10 @@
 	import TabTentang from '#lib/components/home/TabTentang.svelte';
 	import TabContact from '#lib/components/home/TabContact.svelte';
 	import IconSearch from '~icons/mdi/magnify';
+	import { homeJsonLd } from '#lib/seo.js';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 
 	const tabs = [
 		{ id: 'terbaru', label: 'Terbaru', component: TabTerbaru },
@@ -28,8 +34,12 @@
 		{ id: 'contact', label: 'Contact', component: TabContact }
 	];
 
-	const fromUrl = page.url.searchParams.get('tab');
-	let active = $state(tabs.some((t) => t.id === fromUrl) ? fromUrl! : lastTab);
+	// ?tab= is read in the browser only (a prerendered page has no query string).
+	const tabFromUrl = () => {
+		const t = page.url.searchParams.get('tab');
+		return tabs.some((x) => x.id === t) ? t! : lastTab;
+	};
+	let active = $state(mounted ? tabFromUrl() : lastTab);
 	let keyword = $state('');
 	let tabBar = $state<HTMLDivElement>();
 	let content = $state<HTMLDivElement>();
@@ -53,6 +63,10 @@
 	}
 
 	onMount(() => {
+		if (!mounted) {
+			mounted = true;
+			active = tabFromUrl();
+		}
 		scrollTabIntoView(tabs.findIndex((t) => t.id === active), false);
 		if (active === lastTab && lastScroll) requestAnimationFrame(() => content?.scrollTo({ top: lastScroll }));
 		else lastScroll = 0;
@@ -67,14 +81,16 @@
 </script>
 
 <Seo
-	title="Master Lu Indonesia"
-	description="Audio tanya jawab dan Shuohua Master Lu beserta transkripnya dalam bahasa Indonesia, buku, paritta, dan materi belajar Xin Ling Fa Men."
+	title="Master Lu Indonesia | Audio, Video, dan Buku Xin Ling Fa Men"
+	description="Master Lu Indonesia: audio tanya jawab dan Shuohua Master Lu Jun Hong dengan transkrip bahasa Indonesia, video bersubtitle, buku, dan paritta Xin Ling Fa Men."
 	path="/"
+	jsonLd={homeJsonLd()}
 />
 
 <div class="flex h-full flex-col overflow-hidden bg-white dark:bg-gray-900">
 	<div class="shrink-0 bg-linear-to-r from-yellow-400 via-yellow-300 to-yellow-500 px-4 pt-6 pb-4 shadow-md dark:from-gray-800 dark:via-gray-700 dark:to-gray-800">
-		<h1 class="mb-2 font-semibold text-black dark:text-white">Apa yang ingin kamu pelajari?</h1>
+		<h1 class="text-xl font-bold text-black dark:text-white">Master Lu Indonesia</h1>
+		<p class="mb-2 text-black dark:text-white">Apa yang ingin kamu pelajari?</p>
 		<form onsubmit={search} role="search" class="flex items-center rounded-lg bg-white px-4 py-3 dark:bg-gray-700">
 			<IconSearch class="mr-2 h-5 w-5 text-black dark:text-gray-300" />
 			<input
@@ -109,7 +125,11 @@
 
 	<div bind:this={content} onscroll={() => (lastScroll = content!.scrollTop)} role="tabpanel" class="flex-1 overflow-y-auto">
 		{#key active}
-			<Active />
+			{#if active === 'terbaru'}
+				<TabTerbaru initial={data.home} />
+			{:else}
+				<Active />
+			{/if}
 		{/key}
 	</div>
 </div>

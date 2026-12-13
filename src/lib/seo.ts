@@ -4,6 +4,26 @@ import { audio2FormatDate, plainText } from '#lib/utils/audio2.js';
 export const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://masterluindonesia.com').replace(/\/+$/, '');
 export const SITE_NAME = 'Master Lu Indonesia';
 
+/** Beranda: the site name Google shows in results, with the spelling people also type. */
+export function homeJsonLd() {
+	return {
+		'@context': 'https://schema.org',
+		'@type': 'WebSite',
+		'@id': `${SITE_URL}/#website`,
+		url: `${SITE_URL}/`,
+		name: SITE_NAME,
+		alternateName: ['MasterLu Indonesia', 'masterluindonesia.com'],
+		inLanguage: 'id',
+		publisher: {
+			'@type': 'Organization',
+			'@id': `${SITE_URL}/#organization`,
+			name: SITE_NAME,
+			url: `${SITE_URL}/`,
+			logo: `${SITE_URL}/web-app-manifest-512x512.png`
+		}
+	};
+}
+
 /** Trim to `max` characters on a word boundary, with an ellipsis. */
 export function clip(text: string, max: number) {
 	const t = text.replace(/\s+/g, ' ').trim();

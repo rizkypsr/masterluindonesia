@@ -9,7 +9,7 @@ screen, following the backend port to Rust in `../masterlu_api`.
 ```bash
 npm install
 npm run dev      # http://localhost:3001 (proxies /api → http://localhost:3000)
-npm run build    # static files in build/ (index.html SPA fallback + .htaccess)
+npm run build    # static files in build/ (index.html = Beranda, 200.html = SPA shell for client-only routes, .htaccess)
 npm run check
 ```
 

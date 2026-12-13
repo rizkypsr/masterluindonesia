@@ -55,8 +55,9 @@ export default defineConfig(({ mode }) => ({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 			// Static SPA: production is plain files on shared hosting (no Node process).
-			// Every route falls back to index.html; static/.htaccess rewrites unknown paths to it.
-			adapter: adapter({ pages: 'build', assets: 'build', fallback: 'index.html', strict: true }),
+			// Client-only routes fall back to 200.html (index.html is the prerendered Beranda);
+			// static/.htaccess lists those routes, anything else gets a real 404.
+			adapter: adapter({ pages: 'build', assets: 'build', fallback: '200.html', strict: true }),
 			// Transcript HTML comes from the CMS: a broken link or anchor in it must not fail the build.
 			prerender: { handleHttpError: 'warn', handleMissingId: 'ignore' },
 			// The site origin; prerendering uses it as `url.origin`, which is what the API's CORS check sees.
