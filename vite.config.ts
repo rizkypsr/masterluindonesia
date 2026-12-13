@@ -59,7 +59,8 @@ export default defineConfig(({ mode }) => ({
 			// static/.htaccess lists those routes, anything else gets a real 404.
 			adapter: adapter({ pages: 'build', assets: 'build', fallback: '200.html', strict: true }),
 			// Transcript HTML comes from the CMS: a broken link or anchor in it must not fail the build.
-			prerender: { handleHttpError: 'warn', handleMissingId: 'ignore' },
+			// concurrency: ~3,400 book chapters are prerendered, each one API call.
+			prerender: { handleHttpError: 'warn', handleMissingId: 'ignore', concurrency: 8 },
 			// The site origin; prerendering uses it as `url.origin`, which is what the API's CORS check sees.
 			// Inline the global CSS (~38 KB, ~7 KB gzip) so it does not block the first render.
 			inlineStyleThreshold: 40_000,

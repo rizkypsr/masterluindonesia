@@ -27,10 +27,15 @@
 	import IconLoading from '~icons/mdi/loading';
 	import IconPackage from '~icons/mdi/package-variant';
 	import IconCancel from '~icons/mdi/cancel';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 
 	const bookId = $derived(page.params.id ?? '');
 
-	let chapters = $state<Chapter[] | null>(null);
+	// From the load (prerendered, or fetched on navigation): the table of contents is in the first render.
+	// svelte-ignore state_referenced_locally
+	let chapters = $state<Chapter[] | null>(data.chapters);
 	let loadFailed = $state(false);
 	let loadId = 0;
 	let fontSize = $state(18);
@@ -104,7 +109,8 @@
 
 	async function load(id: string, isRetry = false) {
 		const req = ++loadId;
-		chapters = null;
+		const preloaded = !isRetry && data.chapters && data.bookId === id ? data.chapters : null;
+		if (!preloaded) chapters = null;
 		loadFailed = false;
 		if (!isRetry) {
 			clearSearch();
@@ -112,7 +118,7 @@
 		}
 		let list: Chapter[];
 		try {
-			list = await fetchBookChapters(id);
+			list = preloaded ?? (await fetchBookChapters(id));
 		} catch (e) {
 			console.error('Failed to load chapters', e);
 			if (req !== loadId) return;

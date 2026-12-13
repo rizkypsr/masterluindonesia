@@ -4,38 +4,55 @@
 	import Seo from '#lib/components/Seo.svelte';
 	import ChapterReader, { type ReaderChapter } from '#lib/components/reader/ChapterReader.svelte';
 	import { saveBookChapterHistory } from '#lib/api/history.js';
-	import { fetchBook, fetchChapterContents, type Book } from '#lib/api/books.js';
+	import { fetchBook, fetchChapterContents, type Book, type ChapterContents } from '#lib/api/books.js';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 
 	const chapterId = $derived(page.params.chapterId ?? '');
 
-	let chapterTitle = $state('');
-	let bookTitle = $state('');
+	// From the load (prerendered): titles for the first render, before the reader's own load.
+	// svelte-ignore state_referenced_locally
+	let chapterTitle = $state(data.chapter?.chapter_title ?? '');
+	// svelte-ignore state_referenced_locally
+	let bookTitle = $state(data.chapter?.book_title ?? '');
 	let bookId: number | null = null;
+
+	const toReader = (c: ChapterContents, title: string, name: string): ReaderChapter => ({
+		pages: c.contents,
+		title: title || name,
+		name,
+		videoCategoryId: c.video_category_id
+	});
+	// svelte-ignore state_referenced_locally
+	const initial = data.chapter ? toReader(data.chapter, chapterTitle, bookTitle) : null;
 
 	async function load(id: string): Promise<ReaderChapter> {
 		chapterTitle = page.url.searchParams.get('chapter') ?? '';
 		bookTitle = '';
 		bookId = null;
-		const data = await fetchChapterContents(id);
-		bookId = data.book_id ?? null;
-		chapterTitle = data.chapter_title || chapterTitle;
+		// The page's load already has this chapter (prerendered, or fetched on navigation).
+		const loaded = data.chapter && data.chapterId === id ? data.chapter : await fetchChapterContents(id);
+		bookId = loaded.book_id ?? null;
+		chapterTitle = loaded.chapter_title || chapterTitle;
 		let book: Book | null = null;
-		if (bookId) {
+		// The contents carry the book title; the book is fetched only when they do not.
+		if (bookId && !loaded.book_title) {
 			try {
 				book = await fetchBook(bookId);
 			} catch (e) {
 				console.error('Failed to load book details', e);
 			}
 		}
-		bookTitle = book?.title || data.book_title || '';
-		const first = data.contents[0];
+		bookTitle = book?.title || loaded.book_title || '';
+		const first = loaded.contents[0];
 		if (bookTitle && first && bookId) saveBookChapterHistory(bookTitle, chapterTitle || `Page ${first.page}`, bookId, Number(id));
-		return { pages: data.contents, title: chapterTitle || bookTitle, name: bookTitle, videoCategoryId: data.video_category_id };
+		return toReader(loaded, chapterTitle, bookTitle);
 	}
 </script>
 
 <Seo
-	title={chapterTitle || bookTitle || 'Buku'}
+	title={chapterTitle && bookTitle ? `${chapterTitle} - ${bookTitle}` : chapterTitle || bookTitle || 'Buku'}
 	path="/book/{chapterId}"
 	description={chapterTitle ? `Baca "${chapterTitle}"${bookTitle ? ` dari buku ${bookTitle}` : ''} di Master Lu Indonesia.` : ''}
 />
@@ -43,6 +60,7 @@
 <ChapterReader
 	{chapterId}
 	{load}
+	{initial}
 	bookmarkType={3}
 	bookmarkDraft={(p, c) => ({
 		type: 3,

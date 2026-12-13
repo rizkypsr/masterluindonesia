@@ -16,6 +16,11 @@
 		name: string;
 		videoCategoryId: number | null;
 	}
+
+	// The first reader on a page load is the one being hydrated: it renders every page of the chapter
+	// (as the prerendered HTML has them, for search engines and AI tools), then switches to one page at
+	// a time once mounted. Readers opened later start paged.
+	let hydrated = false;
 </script>
 
 <script lang="ts">
@@ -23,7 +28,7 @@
 	// time, menu (search in the chapter, bookmark, go to page, share), swipe / arrows between pages,
 	// read aloud (continues to the next page), copy, related video, zoom FAB, collapsible bottom bar.
 	import { goBack as appBack } from '#lib/stores/nav.svelte.js';
-	import { onDestroy, tick, untrack } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -56,7 +61,8 @@
 		load: loadChapter,
 		bookmarkType,
 		bookmarkDraft,
-		backTo = '/'
+		backTo = '/',
+		initial = null
 	}: {
 		chapterId: string;
 		/** Fetches the chapter (throws on failure). */
@@ -66,11 +72,20 @@
 		bookmarkDraft: (page: number, chapter: ReaderChapter) => BookmarkDraft;
 		/** Back target when there is no in-app history. */
 		backTo?: string;
+		/** The chapter already loaded (prerendered): shown at once, `load` still runs on mount. */
+		initial?: ReaderChapter | null;
 	} = $props();
 
-	let chapter = $state<ReaderChapter | null>(null);
+	// svelte-ignore state_referenced_locally
+	let chapter = $state<ReaderChapter | null>(initial);
 	let contents = $derived(chapter?.pages ?? []);
-	let loading = $state(true);
+	// svelte-ignore state_referenced_locally
+	let loading = $state(!initial);
+	let allPages = $state(!hydrated);
+	onMount(() => {
+		hydrated = true;
+		allPages = false;
+	});
 	let failed = $state('');
 	let loadId = 0;
 	let index = $state(0);
@@ -127,14 +142,17 @@
 		return out;
 	});
 
-	async function load(id: string) {
+	/** `keep`: the chapter on screen is this one (from `initial`): no spinner in between. */
+	async function load(id: string, keep = false) {
 		const req = ++loadId;
 		stop();
-		loading = true;
+		if (!keep) {
+			loading = true;
+			chapter = null;
+			index = 0;
+			highlightTerm = '';
+		}
 		failed = '';
-		chapter = null;
-		index = 0;
-		highlightTerm = '';
 		bookmarks.fetchByType(bookmarkType);
 		try {
 			const data = await loadChapter(id);
@@ -153,9 +171,13 @@
 			if (req === loadId) loading = false;
 		}
 	}
+	let firstLoad = true;
 	$effect(() => {
 		const id = chapterId;
-		untrack(() => load(id));
+		untrack(() => {
+			load(id, firstLoad && !!initial);
+			firstLoad = false;
+		});
 	});
 
 	// Leaving a page (or the chapter) stops reading aloud, except when reading moves on by itself.
@@ -373,7 +395,12 @@
 		</div>
 	{:else}
 		<div bind:this={contentEl} role="region" aria-label="Isi halaman" class="flex-1 overflow-y-auto px-4 py-6" ontouchstart={touchStart} ontouchend={touchEnd}>
-			{#if current}
+			{#if allPages && contents.length > 1}
+				{#each contents as c, i (i)}
+					{#if i > 0}<p class="mt-8 mb-2 text-sm text-gray-500 dark:text-gray-400">Halaman {c.page}</p>{/if}
+					<p class="leading-relaxed whitespace-pre-line text-black dark:text-white" style:font-size="{fontSize}px">{@html processHtmlForDisplay(c.content)}</p>
+				{/each}
+			{:else if current}
 				<p class="leading-relaxed whitespace-pre-line text-black dark:text-white" style:font-size="{fontSize}px">{@html html}</p>
 			{:else if loading}
 				<div class="flex justify-center py-8"><IconLoading class="h-8 w-8 animate-spin text-gray-500" /></div>

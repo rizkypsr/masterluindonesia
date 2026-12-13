@@ -52,17 +52,17 @@ export interface ChapterContents {
 	contents: BookContent[];
 }
 
-export const fetchBookCategories = () => api<BookCategory[]>('/books');
+export const fetchBookCategories = (f?: typeof fetch) => api<BookCategory[]>('/books', { fetch: f });
 
 /** Table of contents. Level 1 children are `sub_chapters`, deeper ones `sub`; the first chapter carries the book. */
-export const fetchBookChapters = async (bookId: number | string) =>
-	(await api<Chapter[]>(`/books/${bookId}/chapters`)).sort((a, b) => a.seq - b.seq);
+export const fetchBookChapters = async (bookId: number | string, f?: typeof fetch) =>
+	(await api<Chapter[]>(`/books/${bookId}/chapters`, { fetch: f })).sort((a, b) => a.seq - b.seq);
 
 /** No envelope; an unknown id gives `null`. */
 export const fetchBook = (bookId: number | string) => request<Book | null>(`/books/${bookId}`);
 
-export async function fetchChapterContents(chapterId: number | string): Promise<ChapterContents> {
-	const data = await api<ChapterContents>(`/books/chapters/${chapterId}/contents`);
+export async function fetchChapterContents(chapterId: number | string, f?: typeof fetch): Promise<ChapterContents> {
+	const data = await api<ChapterContents>(`/books/chapters/${chapterId}/contents`, { fetch: f });
 	// Numbers from the API already; Number() only guards against numeric strings.
 	const contents = (data.contents ?? [])
 		.map((c) => ({ ...c, id: Number(c.id), book_chapters_id: Number(c.book_chapters_id), page: Number(c.page) }))
@@ -105,4 +105,29 @@ export function bookSearchResultHref(item: BookSearchItem): string | null {
 	const page = item.page ?? pageFromHeader;
 	if (!chapterId) return null;
 	return page ? `/book/${chapterId}?page=${page}` : `/book/${chapterId}`;
+}
+
+/**
+ * Every book id and chapter id, for prerendering and the sitemap (build time only). The chapter lists
+ * are fetched 8 at a time.
+ */
+export async function listBooksAndChapters(): Promise<{ bookIds: number[]; chapterIds: number[] }> {
+	const bookIds = [...new Set((await fetchBookCategories()).flatMap((c) => (c.book ?? []).map((b) => b.id)))];
+	const lists: number[][] = [];
+	for (let i = 0; i < bookIds.length; i += 8) {
+		lists.push(
+			...(await Promise.all(
+				bookIds.slice(i, i + 8).map((id) =>
+					fetchBookChapters(id).then(
+						(chapters) => chapterIds(chapters),
+						(e) => {
+							console.error(`Failed to list the chapters of book ${id}`, e);
+							return [];
+						}
+					)
+				)
+			))
+		);
+	}
+	return { bookIds, chapterIds: [...new Set(lists.flat())] };
 }

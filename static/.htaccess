@@ -17,8 +17,15 @@ DirectorySlash Off
   # Episodes live in the audio2/ folder, which has no page of its own.
   RewriteRule ^audio2/?$ /audio [R=301,L]
 
-  # Pages that are also a folder (see DirectorySlash above), with or without the trailing slash.
-  RewriteRule ^(books|topics|video)/?$ $1.html [L]
+  # One address per page: a trailing slash goes (/book/1/ → /book/1). Without this, /book/1/ looped
+  # in the rules below (500). Only on the main host: this file is also read for the cms subdomain,
+  # whose document root is the cms/ folder below this one.
+  RewriteCond %{HTTP_HOST} ^masterluindonesia\.com$ [NC]
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteRule ^(.+)/$ https://masterluindonesia.com/$1 [R=301,L]
+
+  # Pages that are also a folder (books.html + books/19.html; see DirectorySlash above).
+  RewriteRule ^(books|topics|video)$ $1.html [L]
 
   # Prerendered pages are written as `<path>.html` (e.g. /audio2/1735 → audio2/1735.html): serve them
   # before the SPA fallback, so crawlers get the full HTML.
