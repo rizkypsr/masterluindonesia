@@ -19,6 +19,7 @@
 		periodLabel
 	} from '#lib/utils/audio2.js';
 	import IconShare from '~icons/mdi/share-variant';
+	import TopicInfo from '#lib/components/topics/TopicInfo.svelte';
 	import IconClose from '~icons/mdi/close';
 	import IconTune from '~icons/mdi/tune-variant';
 	import IconAlert from '~icons/mdi/alert-circle-outline';
@@ -460,6 +461,7 @@
 				<span class="absolute top-2 right-2 h-2 w-2 rounded-full bg-primary dark:bg-yellow-400" aria-hidden="true"></span>
 			</button>
 		{/if}
+		<TopicInfo type="audio" title="Informasi Audio" />
 		<button aria-label="Bagikan" onclick={shareView} class={headBtn}>
 			<IconShare class="h-6 w-6" />
 		</button>
