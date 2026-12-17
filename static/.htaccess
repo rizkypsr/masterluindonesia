@@ -17,6 +17,14 @@ DirectorySlash Off
   # Episodes live in the audio2/ folder, which has no page of its own.
   RewriteRule ^audio2/?$ /audio [R=301,L]
 
+  # Other folders with no page of their own (only pages inside them). The server adds a slash to a
+  # folder address and the rule below takes it off again, so without these they loop (/tentang ↔
+  # /tentang/). Send each to the page that lists what is inside.
+  RewriteCond %{HTTP_HOST} ^masterluindonesia\.com$ [NC]
+  RewriteRule ^book/?$ /books [R=301,L]
+  RewriteCond %{HTTP_HOST} ^masterluindonesia\.com$ [NC]
+  RewriteRule ^(tentang(/lima-pusaka)?|edukasi)/?$ / [R=301,L]
+
   # Pages that are also a folder (books.html + books/19.html; see DirectorySlash above), served with or
   # without the slash and never redirected: a browser that cached an earlier /topics → /topics/ redirect
   # would loop between the two.
