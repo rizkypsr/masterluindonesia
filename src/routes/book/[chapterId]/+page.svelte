@@ -5,6 +5,7 @@
 	import ChapterReader, { type ReaderChapter } from '#lib/components/reader/ChapterReader.svelte';
 	import { saveBookChapterHistory } from '#lib/api/history.js';
 	import { fetchBook, fetchChapterContents, type Book, type ChapterContents } from '#lib/api/books.js';
+	import { ApiError } from '#lib/api/client.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -17,6 +18,8 @@
 	// svelte-ignore state_referenced_locally
 	let bookTitle = $state(data.chapter?.book_title ?? '');
 	let bookId: number | null = null;
+	// The chapter does not exist (deleted, or a wrong link): keep the page out of search results.
+	let missing = $state(false);
 
 	const toReader = (c: ChapterContents, title: string, name: string): ReaderChapter => ({
 		pages: c.contents,
@@ -31,8 +34,15 @@
 		chapterTitle = page.url.searchParams.get('chapter') ?? '';
 		bookTitle = '';
 		bookId = null;
+		missing = false;
 		// The page's load already has this chapter (prerendered, or fetched on navigation).
-		const loaded = data.chapter && data.chapterId === id ? data.chapter : await fetchChapterContents(id);
+		let loaded: ChapterContents;
+		try {
+			loaded = data.chapter && data.chapterId === id ? data.chapter : await fetchChapterContents(id);
+		} catch (e) {
+			if (e instanceof ApiError && e.status === 404) missing = true;
+			throw e;
+		}
 		bookId = loaded.book_id ?? null;
 		chapterTitle = loaded.chapter_title || chapterTitle;
 		let book: Book | null = null;
@@ -54,6 +64,7 @@
 <Seo
 	title={chapterTitle && bookTitle ? `${chapterTitle} - ${bookTitle}` : chapterTitle || bookTitle || 'Buku'}
 	path="/book/{chapterId}"
+	noindex={missing}
 	description={chapterTitle ? `Baca "${chapterTitle}"${bookTitle ? ` dari buku ${bookTitle}` : ''} di Master Lu Indonesia.` : ''}
 />
 

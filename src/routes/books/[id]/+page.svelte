@@ -285,7 +285,8 @@
 	}
 </script>
 
-<Seo title={book?.title ? `${book.title} - Buku` : 'Detail Buku'} path="/books/{bookId}" description={book?.title ? `Baca buku "${book.title}" di Master Lu Indonesia: daftar isi lengkap dan pencarian di dalam buku.` : ''} />
+<!-- No chapters (a deleted book or a wrong link): keep the page out of search results. -->
+<Seo noindex={chapters?.length === 0} title={book?.title ? `${book.title} - Buku` : 'Detail Buku'} path="/books/{bookId}" description={book?.title ? `Baca buku "${book.title}" di Master Lu Indonesia: daftar isi lengkap dan pencarian di dalam buku.` : ''} />
 
 <svelte:window onclick={(e) => showMenu && !(e.target as HTMLElement).closest('[data-menu]') && (showMenu = false)} />
 
