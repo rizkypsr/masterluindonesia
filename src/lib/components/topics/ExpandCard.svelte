@@ -49,14 +49,17 @@
 			{#if expanded}<IconUp class="h-6 w-6 text-black" />{:else}<IconDown class="h-6 w-6 text-black dark:text-white" />{/if}
 		</button>
 	</div>
-	{#if expanded}
+	<!-- The text is always in the page, collapsed as hidden="until-found": search engines index it from
+	     the prerendered HTML, and the browser's find-in-page opens the card on a match (beforematch). -->
+	<!-- The hidden wrapper has no box of its own: until-found keeps an element's padding and margin. -->
+	<div hidden={expanded ? undefined : 'until-found'} {...{ onbeforematch: () => !expanded && ontoggle() }}>
 		<div class="mx-3 mb-3 rounded-lg bg-white p-4 dark:bg-gray-800">
 			<div class="leading-relaxed whitespace-pre-line text-black dark:text-white">{@render children()}</div>
-			{#if actions}
+			{#if expanded && actions}
 				<div class="mt-3 flex flex-wrap items-center gap-1 border-t border-gray-200 pt-2 text-[15px] dark:border-gray-600">
 					{@render actions()}
 				</div>
 			{/if}
 		</div>
-	{/if}
+	</div>
 </article>

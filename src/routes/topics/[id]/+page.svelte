@@ -12,7 +12,7 @@
 	import LoadError from '#lib/components/LoadError.svelte';
 	import FabZoom from '#lib/components/FabZoom.svelte';
 	import TopicInfo from '#lib/components/topics/TopicInfo.svelte';
-	import { fetchTopicCategories, type TopicCategory } from '#lib/api/topics.js';
+	import { fetchTopicCategories, topicDetailHref, type TopicCategory } from '#lib/api/topics.js';
 	import TopicSearchBar from '#lib/components/topics/TopicSearchBar.svelte';
 	import TopicSearchResults from '#lib/components/topics/TopicSearchResults.svelte';
 	import { audio2ErrorHint } from '#lib/utils/audio2.js';
@@ -96,7 +96,7 @@
 		shareLink(`${title} - ${c.title}`, url.toString(), `${title} - ${c.title}`);
 	}
 
-	const subHref = (subId: number, subTitle: string) => `/topics/detail?subId=${subId}&title=${encodeURIComponent(subTitle)}`;
+	const subHref = (subId: number, subTitle: string) => topicDetailHref(subId, { title: subTitle });
 </script>
 
 <Seo title="{title} - Ensiklopedia XLFM" path="/topics/{id}" description="{title} menurut Xin Ling Fa Men (XLFM): tanya jawab Master Lu Jun Hong dalam Ensiklopedia Master Lu Indonesia." />

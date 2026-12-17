@@ -28,6 +28,12 @@ DirectorySlash Off
   # Old site's video category list (Nuxt /video/categories): the list is now /video itself.
   RewriteRule ^video/categories/?$ /video [R=301,L]
 
+  # Old address of an Ensiklopedia answer page (/topics/detail?subId=2574&title=…): the page is now
+  # /topics/detail/2574, prerendered. Without a subId there is no page: the topic list.
+  RewriteCond %{QUERY_STRING} (^|&)subId=([0-9]+)
+  RewriteRule ^topics/detail/?$ /topics/detail/%2? [R=301,L]
+  RewriteRule ^topics/detail/?$ /topics? [R=301,L]
+
   # Pages that are also a folder (books.html + books/19.html; see DirectorySlash above), served with or
   # without the slash and never redirected: a browser that cached an earlier /topics → /topics/ redirect
   # would loop between the two.

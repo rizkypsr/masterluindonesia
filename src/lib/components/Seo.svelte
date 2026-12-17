@@ -6,7 +6,7 @@
 	interface Props {
 		title: string;
 		description?: string;
-		/** Path of the canonical URL, e.g. `/audio2/123`. No query string, except one that picks the content (`/topics/detail?subId=1`). */
+		/** Path of the canonical URL (no query string), e.g. `/audio2/123`. */
 		path: string;
 		type?: 'website' | 'article' | 'music.song';
 		image?: string;

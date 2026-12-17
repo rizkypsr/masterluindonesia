@@ -54,7 +54,50 @@ export const fetchTopics = (limit?: number, f?: typeof fetch) =>
 	api<Topic[]>('/topics', { query: { limit }, fetch: f }).then((list) => [...list].sort((a, b) => a.seq - b.seq));
 export const fetchTopicCategories = (topicId: number | string, f?: typeof fetch) =>
 	api<TopicCategory[]>(`/topics/category/${topicId}`, { fetch: f });
-export const fetchTopicContents = (subId: number | string) => api<TopicContent[]>(`/topics/content/${subId}`);
+// From a load (`f`): sent without the sign-in token, as at build time. The answers are public, and a
+// request with other headers than the prerendered one does not reuse its inlined response on hydration.
+export const fetchTopicContents = (subId: number | string, f?: typeof fetch) =>
+	api<TopicContent[]>(`/topics/content/${subId}`, f ? { fetch: f, auth: false } : {});
+
+/** What the answer page of one Ensiklopedia sub-category shows above its answers. */
+export interface TopicSubMeta {
+	title: string;
+	topicId: number;
+	topicTitle: string;
+	categoryTitle: string;
+}
+
+let subMetas: Promise<Map<number, TopicSubMeta>> | null = null;
+
+/**
+ * Every Ensiklopedia sub-category (the /topics/detail/<id> pages), from the 26 topics' category
+ * lists. Build-time only: the prerender lists the pages and their titles from it, once per build.
+ */
+export function listTopicSubCategories(): Promise<Map<number, TopicSubMeta>> {
+	subMetas ??= (async () => {
+		const map = new Map<number, TopicSubMeta>();
+		for (const t of await fetchTopics()) {
+			const categories = await fetchTopicCategories(t.id).catch((e) => {
+				console.error(`Failed to list the categories of topic ${t.id}`, e);
+				return [];
+			});
+			for (const c of categories)
+				for (const s of c.sub_category ?? []) map.set(s.id, { title: s.title, topicId: t.id, topicTitle: t.title, categoryTitle: c.title });
+		}
+		return map;
+	})();
+	return subMetas;
+}
+
+/** The answer page of a sub-category. `title` is shown until the page has its own (pages added after the last build). */
+export function topicDetailHref(subId: number | string, o: { title?: string; itemId?: number | string; q?: string } = {}) {
+	const p = new URLSearchParams();
+	if (o.title) p.set('title', o.title);
+	if (o.itemId) p.set('itemId', String(o.itemId));
+	if (o.q?.trim()) p.set('q', o.q.trim());
+	const qs = p.toString();
+	return `/topics/detail/${subId}${qs ? `?${qs}` : ''}`;
+}
 
 // ---------------- Topik 2 / Topik 3 ----------------
 export type TopicCollection = 'topics2' | 'topics3';

@@ -8,6 +8,7 @@ import IconTopic1 from '~icons/mdi/book-alphabet';
 import IconTopic2 from '~icons/mdi/text-box-outline';
 import IconTopic3 from '~icons/mdi/comment-question-outline';
 import IconBookmark from '~icons/mdi/bookmark-outline';
+import { topicDetailHref } from '#lib/api/topics.js';
 
 /** A row of GET /bookmark (folders carry their children) or /bookmark/shared/{token}. */
 export interface BookmarkNode {
@@ -79,7 +80,7 @@ export function bookmarkHref(item: BookmarkNode): string | null {
 			return bookId ? `/books/${bookId}` : null;
 		}
 		case 4:
-			return l.subId ? href('/topics/detail', { subId: l.subId, title: l.title || item.title }) : null;
+			return l.subId ? topicDetailHref(String(l.subId), { title: String(l.title || item.title) }) : null;
 		case 5:
 			return l.contentId ? href(`/topics2/content/${l.contentId}`, { page: l.page || undefined }) : null;
 		case 6:

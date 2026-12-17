@@ -7,6 +7,7 @@
 // Every word of `q` is required (prefix match), "quoted text" is a phrase, words under 3 letters are
 // ignored. Snippets are escaped text with every match in <mark>.
 import { api } from './client';
+import { topicDetailHref } from './topics';
 import { audio2DetailHref } from '#lib/utils/audio2.js';
 
 export type SearchKind = 'audio' | 'topics' | 'video' | 'books';
@@ -164,11 +165,11 @@ export function hitHref(h: SearchHit, q: string): string {
 		case 'audio2':
 			return audio2DetailHref(h.episode.id, { segmentId: h.id, timestamp: h.timestamp });
 		case 'topic1':
-			return `/topics/detail?subId=${h.category.id}&title=${enc(h.category.title)}&itemId=${h.id}${hq}`;
+			return topicDetailHref(h.category.id, { title: h.category.title, itemId: h.id, q });
 		case 'topic1_category':
 			// A top-level category may only hold sub-categories: open the topic, scrolled to it.
 			return h.parent_category
-				? `/topics/detail?subId=${h.category.id}&title=${enc(h.category.title)}`
+				? topicDetailHref(h.category.id, { title: h.category.title })
 				: `/topics/${h.topic.id}?title=${enc(h.topic.title)}&categoryId=${h.category.id}`;
 		case 'topic2':
 		case 'topic2_chapter':

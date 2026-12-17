@@ -65,6 +65,10 @@ export default defineConfig(({ mode }) => ({
 			// Inline the global CSS (~38 KB, ~7 KB gzip) so it does not block the first render.
 			inlineStyleThreshold: 40_000,
 			paths: { origin: process.env.VITE_SITE_URL || 'https://masterluindonesia.com' },
+			// The app version is the commit, not the build time: a rebuild of the same commit (the nightly
+			// refresh) writes byte-identical pages except where the content changed, so the deploy only
+			// uploads, and backs up, those. A new commit still tells open tabs to reload.
+			version: { name: process.env.GITHUB_SHA || process.env.APP_VERSION || undefined },
 			csp: csp(mode)
 		}),
 		// Icons are compiled into the bundle per import (`~icons/mdi/play`), never fetched at runtime.

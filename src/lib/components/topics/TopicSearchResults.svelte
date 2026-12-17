@@ -4,7 +4,7 @@
 	// A result opens the answer (Topik 1 / 3, ?itemId=) or the page (Topik 2, ?page=), highlighting `q`.
 	import { untrack } from 'svelte';
 	import LoadError from '#lib/components/LoadError.svelte';
-	import { searchTopics, tooShortQuery, type TopicSearchItem, type TopicSearchType } from '#lib/api/topics.js';
+	import { searchTopics, tooShortQuery, topicDetailHref, type TopicSearchItem, type TopicSearchType } from '#lib/api/topics.js';
 	import { audio2ErrorHint } from '#lib/utils/audio2.js';
 	import IconChevron from '~icons/mdi/chevron-right';
 	import IconSpinner from '~icons/svg-spinners/ring-resize';
@@ -57,7 +57,7 @@
 
 	const enc = encodeURIComponent;
 	function href(it: TopicSearchItem) {
-		if (it.type === 'topic1') return `/topics/detail?subId=${it.category.id}&title=${enc(it.category.title)}&itemId=${it.id}&q=${enc(q)}`;
+		if (it.type === 'topic1') return topicDetailHref(it.category.id, { title: it.category.title, itemId: it.id, q });
 		if (it.type === 'topic2') return `/topics2/content/${it.chapter.id}?title=${enc(it.chapter.title)}${it.page ? `&page=${it.page}` : ''}&q=${enc(q)}`;
 		return `/topics3/content/${it.chapter.id}?title=${enc(it.chapter.title)}&itemId=${it.id}&q=${enc(q)}`;
 	}
