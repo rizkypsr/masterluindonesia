@@ -43,6 +43,14 @@ export interface BookContent {
 	content_wa: string; // plain text (WhatsApp share / copy / speech)
 }
 
+/** A picture of a chapter (books and Topik 2). */
+export interface ChapterImage {
+	id: number;
+	url: string;
+	width: number | null;
+	height: number | null;
+}
+
 export interface ChapterContents {
 	chapter_id: number;
 	chapter_title: string;
@@ -52,6 +60,8 @@ export interface ChapterContents {
 	book_id?: number | null; // not deployed yet: optional
 	book_title?: string | null;
 	contents: BookContent[];
+	/** Pictures above the text, in display order. Not deployed yet: optional. */
+	images?: ChapterImage[];
 }
 
 export const fetchBookCategories = (f?: typeof fetch) => api<BookCategory[]>('/books', { fetch: f });
