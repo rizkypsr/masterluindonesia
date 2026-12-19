@@ -44,6 +44,7 @@
 	import { audio2ErrorHint } from '#lib/utils/audio2.js';
 	import { markWords, processHtmlForDisplay, shareOrCopy, stripHtml } from '#lib/utils/bookHtml.js';
 	import { speak, stopSpeech } from '#lib/utils/speech.js';
+	import IconImage from '~icons/mdi/image';
 	import IconImageText from '~icons/mdi/image-text';
 	import IconText from '~icons/mdi/text-long';
 	import IconBack from '~icons/mdi/arrow-left';
@@ -158,6 +159,8 @@
 			loading = true;
 			chapter = null;
 			index = 0;
+			imageIndex = 0;
+			wantsText = false;
 			highlightTerm = '';
 		}
 		failed = '';
@@ -172,6 +175,7 @@
 				const i = data.pages.findIndex((c) => c.page === p);
 				if (i !== -1) index = i;
 			}
+			if (index > 0 || highlightTerm) wantsText = true;
 		} catch (e) {
 			console.error('Failed to load contents', e);
 			if (req === loadId) failed = audio2ErrorHint(e);
@@ -217,32 +221,51 @@
 		}
 	}
 
-	// Pictures above the text, or only the text: the reader's choice, the same for every chapter.
+	// Pictures, text, or both: the reader's choice, the same for every chapter with pictures.
+	type ImageView = 'images' | 'text' | 'both';
 	const IMAGES_KEY = 'readerImages';
-	const IMAGE_VIEWS = [
-		{ shown: true, label: 'Gambar + teks', icon: IconImageText },
-		{ shown: false, label: 'Teks saja', icon: IconText }
+	const IMAGE_VIEWS: { value: ImageView; label: string; icon: typeof IconText }[] = [
+		{ value: 'images', label: 'Gambar', icon: IconImage },
+		{ value: 'text', label: 'Teks', icon: IconText },
+		{ value: 'both', label: 'Gambar + teks', icon: IconImageText }
 	];
 	// null until the saved choice is known: prerendered pages keep the space but load no picture.
-	let imagesShown = $state<boolean | null>(null);
+	let savedView = $state<ImageView | null>(null);
 	onMount(() => {
 		try {
-			imagesShown = localStorage.getItem(IMAGES_KEY) !== 'hidden';
+			const v = localStorage.getItem(IMAGES_KEY);
+			// 'hidden': saved when there were only two tabs.
+			savedView = v === 'images' || v === 'text' ? v : v === 'hidden' ? 'text' : 'both';
 		} catch {
-			imagesShown = true;
+			savedView = 'both';
 		}
 	});
-	function showImages(shown: boolean) {
-		imagesShown = shown;
+	const images = $derived(chapter?.images ?? []);
+	// The reader went to a place in the text (a search hit, a page): not hidden behind the pictures.
+	let wantsText = $state(false);
+	const view = $derived.by((): ImageView => {
+		if (!images.length) return 'text';
+		return wantsText && savedView === 'images' ? 'text' : (savedView ?? 'both');
+	});
+	function setView(value: ImageView) {
+		savedView = value;
+		wantsText = false;
 		// The pictures are at the top: without this, a tap halfway down the text seems to do nothing.
-		if (shown) contentEl?.scrollTo({ top: 0 });
+		if (value !== 'text') contentEl?.scrollTo({ top: 0 });
 		try {
-			localStorage.setItem(IMAGES_KEY, shown ? 'shown' : 'hidden');
+			localStorage.setItem(IMAGES_KEY, value);
 		} catch {
 			// Storage blocked: the choice lasts until the page is closed.
 		}
 	}
-	const images = $derived(chapter?.images ?? []);
+	let pictures = $state<{ next: () => void; prev: () => void } | null>(null);
+	let imageIndex = $state(0);
+	// The arrows of the bottom bar move what is on screen: the pictures, or the pages of the text.
+	const nav = $derived(
+		view === 'images'
+			? { at: imageIndex, count: images.length, what: 'Gambar', label: `${imageIndex + 1}/${images.length}`, prev: () => pictures?.prev(), next: () => pictures?.next() }
+			: { at: index, count: total, what: 'Halaman', label: total ? `${current?.page || index + 1}/${lastPage}` : '', prev, next }
+	);
 
 	// Swipe left / right between pages (not in search mode, nor on the pictures).
 	let sx = 0;
@@ -323,6 +346,7 @@
 	}
 	function confirmGoToPage() {
 		index = selectedPage - 1;
+		wantsText = true;
 		pageModalOpen = false;
 		scrollTop();
 	}
@@ -341,6 +365,7 @@
 		searched = '';
 	}
 	function goToResult(i: number) {
+		wantsText = true;
 		highlightTerm = searchQuery || searched;
 		index = i;
 		closeSearch();
@@ -398,14 +423,14 @@
 			{#if images.length > 0}
 				<!-- Icons as large as the menu dots; `before` keeps the tap area 44px high, like the menu button. -->
 				<div class="flex h-9 shrink-0 rounded-[10px] bg-gray-100 p-[3px] dark:bg-gray-800" role="group" aria-label="Tampilan gambar">
-					{#each IMAGE_VIEWS as v (v.shown)}
-						{@const active = (imagesShown ?? true) === v.shown}
+					{#each IMAGE_VIEWS as v (v.value)}
+						{@const active = view === v.value}
 						<button
 							aria-label={v.label}
 							title={v.label}
 							aria-pressed={active}
-							onclick={() => showImages(v.shown)}
-							class="relative flex w-10 items-center justify-center rounded-lg transition-colors before:absolute before:-inset-y-[7px] before:inset-x-0 {active
+							onclick={() => setView(v.value)}
+							class="relative flex w-9 items-center justify-center rounded-lg transition-colors before:absolute before:-inset-y-[7px] before:inset-x-0 {active
 								? 'bg-primary text-black dark:bg-yellow-500'
 								: 'text-gray-500 dark:text-gray-400'}"
 						>
@@ -450,11 +475,13 @@
 			{/if}
 		</div>
 	{:else}
-		<div bind:this={contentEl} role="region" aria-label="Isi halaman" class="flex-1 overflow-y-auto px-4 py-6" ontouchstart={touchStart} ontouchend={touchEnd}>
-			{#if images.length > 0 && imagesShown !== false}
-				<ChapterImages {images} title={chapter?.title || name} ready={imagesShown !== null} />
+		<div bind:this={contentEl} role="region" aria-label="Isi halaman" class="min-h-0 flex-1 {view === 'images' ? 'overflow-hidden' : 'overflow-y-auto px-4 py-6'}" ontouchstart={touchStart} ontouchend={touchEnd}>
+			{#if view !== 'text'}
+				<ChapterImages bind:this={pictures} bind:index={imageIndex} {images} title={chapter?.title || name} ready={savedView !== null} fill={view === 'images'} />
 			{/if}
-			{#if allPages && contents.length > 1}
+			{#if view === 'images'}
+				<!-- Only the pictures -->
+			{:else if allPages && contents.length > 1}
 				{#each contents as c, i (i)}
 					{#if i > 0}<p class="mt-8 mb-2 text-sm text-gray-500 dark:text-gray-400">Halaman {c.page}</p>{/if}
 					<p class="leading-relaxed whitespace-pre-line text-black dark:text-white" style:font-size="{fontSize}px">{@html processHtmlForDisplay(c.content)}</p>
@@ -486,13 +513,15 @@
 	{/if}
 
 	<div class="relative shrink-0">
-		<FabZoom
-			bind:isOpen={toolsOpen}
-			class="absolute right-0 bottom-full z-10"
-			onzoomin={() => (fontSize = Math.min(fontSize + 2, 28))}
-			onzoomout={() => (fontSize = Math.max(fontSize - 2, 12))}
-			onscrolltop={scrollTop}
-		/>
+		{#if view !== 'images'}
+			<FabZoom
+				bind:isOpen={toolsOpen}
+				class="absolute right-0 bottom-full z-10"
+				onzoomin={() => (fontSize = Math.min(fontSize + 2, 28))}
+				onzoomout={() => (fontSize = Math.max(fontSize - 2, 12))}
+				onscrolltop={scrollTop}
+			/>
+		{/if}
 		<button
 			aria-label={navHidden ? 'Tampilkan navigasi' : 'Sembunyikan navigasi'}
 			onclick={() => (navHidden = !navHidden)}
@@ -502,13 +531,13 @@
 		</button>
 		<div class="overflow-hidden border-t border-gray-200 bg-white transition-all duration-300 dark:border-gray-700 dark:bg-gray-900 {navHidden ? 'max-h-0' : 'max-h-96'}">
 			<div class="flex items-center justify-between px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-				<button aria-label="Halaman sebelumnya" onclick={prev} disabled={index === 0} class="flex h-11 w-11 items-center justify-center disabled:opacity-30">
+				<button aria-label="{nav.what} sebelumnya" onclick={nav.prev} disabled={nav.at === 0} class="flex h-11 w-11 items-center justify-center disabled:opacity-30">
 					<IconBack class="h-6 w-6 text-black dark:text-white" />
 				</button>
 				<button aria-label={speaking ? 'Hentikan suara' : 'Bacakan'} onclick={toggleSpeech} class="flex h-11 w-11 items-center justify-center rounded-lg {speaking ? 'bg-primary' : 'bg-[#ffcb00]'}">
 					{#if speaking}<IconVoiceOff class="h-5 w-5 text-[#221b00]" />{:else}<IconVoice class="h-5 w-5 text-[#221b00]" />{/if}
 				</button>
-				<span class="min-w-10 text-center text-black dark:text-white">{total ? `${current?.page || index + 1}/${lastPage}` : ''}</span>
+				<span class="min-w-10 text-center text-black dark:text-white">{nav.label}</span>
 				<button aria-label="Salin teks" onclick={copyText} class="flex h-11 w-11 items-center justify-center rounded-lg bg-[#ffcb00]">
 					<IconCopy class="h-5 w-5 text-[#221b00]" />
 				</button>
@@ -520,7 +549,7 @@
 				>
 					<IconPlay class="h-5 w-5 {videoEnabled ? 'text-[#221b00]' : 'text-gray-500 dark:text-gray-400'}" />
 				</button>
-				<button aria-label="Halaman berikutnya" onclick={next} disabled={index >= total - 1} class="flex h-11 w-11 items-center justify-center disabled:opacity-30">
+				<button aria-label="{nav.what} berikutnya" onclick={nav.next} disabled={nav.at >= nav.count - 1} class="flex h-11 w-11 items-center justify-center disabled:opacity-30">
 					<IconNext class="h-6 w-6 text-black dark:text-white" />
 				</button>
 			</div>
