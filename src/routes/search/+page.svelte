@@ -11,6 +11,7 @@
 	import { goBack } from '#lib/stores/nav.svelte.js';
 	import { fetchCollection, fetchTopicCategories, fetchTopics, type TopicCollection } from '#lib/api/topics.js';
 	import type { SearchFacets, SearchFilters, SearchIn, SearchKind, SearchSort } from '#lib/api/searchV2.js';
+	import { audio2MonthLabel } from '#lib/utils/audio2.js';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import IconClose from '~icons/mdi/close-circle';
 	import IconShare from '~icons/mdi/share-variant';
@@ -70,6 +71,9 @@
 	// Ids from the URL: digits only (anything else would only earn a 422).
 	const idParam = (k: string) => (/^\d+$/.test(u.get(k) ?? '') ? u.get(k)! : '');
 	let year = $state(/^(\d{4}|none)$/.test(u.get('year') ?? '') ? u.get('year')! : '');
+	// Only with a year (the API counts months of one year).
+	let month = $state(/^([1-9]|1[0-2])$/.test(u.get('month') ?? '') ? u.get('month')! : '');
+	const monthOn = $derived(/^\d{4}$/.test(year));
 	// Topik / Kategori: none (all), one or several ids, comma-joined like the API takes them.
 	const idsParam = (k: string) => (/^\d+(,\d+){0,19}$/.test(u.get(k) ?? '') ? u.get(k)! : '');
 	let topic = $state(idsParam('topic'));
@@ -84,7 +88,7 @@
 	function chooseOpt(o: Opt) {
 		if (o.soon || o.id === optId) return;
 		optId = o.id;
-		year = topic = category = section = book = '';
+		year = month = topic = category = section = book = '';
 		cats = [];
 		facets = undefined;
 		// "Terlama / Terbaru" is audio only; "Urutan isi" is everything else.
@@ -102,6 +106,7 @@
 		if (opt.kind === 'audio') {
 			if (cats.length && cats.length < AUDIO_CATEGORIES.length) f.category = [...cats].sort().join(',');
 			if (year) f.year = year;
+			if (monthOn && month) f.month = month;
 		} else if (opt.kind === 'topics') {
 			if (topic) f.topic = topic;
 			if (opt.id === 'ensiklopedia' && category) f.category = category;
@@ -185,7 +190,7 @@
 		exclude.forEach((w) => p.append('exc', w));
 		if (sort !== 'relevance') p.set('sort', sort);
 		if (cats.length) p.set('cat', cats.join(','));
-		for (const [k, v] of Object.entries({ year, topic, category, section, book })) if (v) p.set(k, v);
+		for (const [k, v] of Object.entries({ year, month: monthOn ? month : '', topic, category, section, book })) if (v) p.set(k, v);
 		return p.toString();
 	});
 	$effect(() => {
@@ -302,9 +307,10 @@
 						</button>
 					{/each}
 					</div>
-					<label class="{fieldLabel} px-4">
+					<div class="flex flex-wrap gap-x-4 gap-y-2 px-4">
+					<label class={fieldLabel}>
 						Tahun
-						<select bind:value={year} class="{selectCls}">
+						<select bind:value={year} onchange={() => (month = '')} class="{selectCls}">
 							<option value="">Semua</option>
 							{#if year && !facets?.years?.some((y) => String(y.year ?? 'none') === year)}<option value={year}>{year === 'none' ? 'Tanpa tahun' : year}</option>{/if}
 							{#each facets?.years ?? [] as y (y.year ?? 'none')}
@@ -312,6 +318,19 @@
 							{/each}
 						</select>
 					</label>
+					{#if monthOn && (month || facets?.months?.length)}
+						<label class={fieldLabel}>
+							Bulan
+							<select bind:value={month} class={selectCls}>
+								<option value="">Semua</option>
+								{#if month && !facets?.months?.some((m) => String(m.month) === month)}<option value={month}>{audio2MonthLabel(Number(month))}</option>{/if}
+								{#each facets?.months ?? [] as m (m.month ?? 'none')}
+									{#if m.month != null}<option value={String(m.month)}>{audio2MonthLabel(m.month)} ({m.count.toLocaleString('id-ID')})</option>{/if}
+								{/each}
+							</select>
+						</label>
+					{/if}
+					</div>
 				{:else if opt.kind === 'topics' && !opt.soon}
 					<div class="flex px-4"><MultiSelect label={opt.topics?.label ?? 'Topik'} options={topicOptions} bind:value={topic} /></div>
 					{#if opt.id === 'ensiklopedia' && topic}

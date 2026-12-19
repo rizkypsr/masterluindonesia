@@ -8,15 +8,18 @@
 	import LoadError from '#lib/components/LoadError.svelte';
 	import {
 		MAX_CHIPS,
+		canSearch as canSearchIn,
 		hasSearchableWord,
 		hitHref,
 		hitKind,
 		hitTitle,
 		hitWhere,
+		markWords,
 		safeSnippet,
 		searchErrorMessage,
 		searchV2,
 		sortOptions,
+		type PartialHit,
 		type SearchFacets,
 		type SearchFilters,
 		type SearchHit,
@@ -67,6 +70,9 @@
 
 	let items = $state<SearchHit[]>([]);
 	let total = $state(0);
+	// Audio: segments with only some of the words, and typed words that were not searched.
+	let partial = $state<PartialHit[]>([]);
+	let ignored = $state<string[]>([]);
 	let page = $state(1);
 	let loading = $state(false);
 	let searched = $state(false);
@@ -79,7 +85,7 @@
 	const failHint = (e: unknown) =>
 		(e as { status?: number })?.status === 404 ? 'Pencarian ini belum tersedia di server. Coba lagi nanti.' : audio2ErrorHint(e);
 
-	const canSearch = $derived(hasSearchableWord(q) || include.length > 0);
+	const canSearch = $derived(canSearchIn(kind, q, include));
 	const status = $derived(
 		!canSearch
 			? ''
@@ -103,6 +109,10 @@
 			if (c.signal.aborted) return;
 			items = p === 1 ? res.items : [...items, ...res.items];
 			total = res.total;
+			if (p === 1) {
+				partial = res.partial ?? [];
+				ignored = res.ignored ?? [];
+			}
 			page = p;
 			searched = true;
 			if (p === 1) onfacets?.(res.facets);
@@ -113,11 +123,11 @@
 			if (p > 1) moreError = msg ?? failHint(e);
 			else if (msg) {
 				invalid = msg;
-				items = [];
+				items = partial = [];
 				total = 0;
 			} else {
 				error = failHint(e);
-				items = [];
+				items = partial = [];
 			}
 		} finally {
 			if (ctrl === c) loading = false;
@@ -133,7 +143,7 @@
 			clearTimeout(timer);
 			if (!canSearch) {
 				ctrl?.abort();
-				items = [];
+				items = partial = [];
 				total = 0;
 				searched = false;
 				loading = false;
@@ -156,7 +166,7 @@
 		const draft = (list === 'include' ? incDraft : excDraft).trim().replace(/\s+/g, ' ');
 		if (!draft) return;
 		const cur = list === 'include' ? include : exclude;
-		if (!hasSearchableWord(draft)) return void (chipError = 'Kata minimal 3 huruf.');
+		if (!hasSearchableWord(draft)) return void (chipError = 'Kata terlalu pendek atau terlalu umum.');
 		if (cur.length >= MAX_CHIPS) return void (chipError = `Maksimal ${MAX_CHIPS} kata.`);
 		if (draft.length > 100) return void (chipError = 'Maksimal 100 karakter.');
 		chipError = '';
@@ -282,9 +292,7 @@
 		openKeys = next;
 	}
 
-	// Words of the query and "Tambah kata" chips, marked in the full text.
-	const markWords = $derived([...q.split(/\s+/), ...include].map((w) => w.trim()).filter((w) => w.length >= 3));
-	const marked = (html: string) => markWords.reduce((acc, w) => highlightHtml(acc, w), html);
+	const marked = (h: SearchHit, html: string) => markWords(q, include, h.snippet).reduce((acc, w) => highlightHtml(acc, w), html);
 
 	async function copyHit(h: SearchHit, key: string) {
 		const text = [cardTitle(h), cardMeta(h), plainText(full[key]?.html ?? '').trim()].filter(Boolean).join('\n\n');
@@ -359,6 +367,79 @@
 	</div>
 {/snippet}
 
+<!-- One result. `missing`: the words a near miss lacks. -->
+{#snippet card(h: SearchHit, missing: string[] = [])}
+		{@const key = hitKey(h)}
+		{@const title = cardTitle(h)}
+		{@const meta = cardMeta(h)}
+		{@const audio = hitAudio(h)}
+		{@const playing = playingKey === key}
+		{@const open = openKeys.has(key)}
+		{@const f = full[key]}
+		{@const ink = open ? 'text-black' : 'text-black dark:text-white'}
+		{@const sub = open ? 'text-black/80' : 'text-gray-600 dark:text-gray-400'}
+		<li class="overflow-hidden rounded-xl text-lg {open ? 'bg-[#c09637] dark:bg-yellow-600' : 'border border-gray-200 bg-white dark:border-transparent dark:bg-gray-800'}">
+			{#snippet head()}
+				{#if title}<h3 class="font-bold {ink}">{title}</h3>{/if}
+				{#if meta}<p class="mt-1 text-base {sub}">{meta}</p>{/if}
+				{#if h.type === 'audio2' && h.title}<p class="mt-1 {open ? 'text-black' : 'text-black dark:text-gray-300'}">[{h.title}]</p>{/if}
+				{#if !open}
+					{#if missing.length}<p class="mt-1 text-base text-gray-600 dark:text-gray-400">Tanpa kata: {missing.join(', ')}</p>{/if}
+					<p class="mt-1 line-clamp-3 {title ? 'text-black dark:text-gray-300' : 'font-bold text-black dark:text-white'}">{@html safeSnippet(h.snippet)}</p>
+				{/if}
+			{/snippet}
+			<button type="button" onclick={() => toggleOpen(h)} aria-expanded={open} class="block w-full px-4 pt-4 pb-1 text-left {open ? '' : 'hover:bg-gray-50 dark:hover:bg-gray-700/70'}">
+				{@render head()}
+			</button>
+
+			{#if open}
+				<div class="mx-4 mt-2 rounded-lg bg-white p-4 dark:bg-gray-800">
+					{#if f?.html != null}
+						{#if f.html}
+							<div class="audio2-content leading-[1.55] text-black dark:text-white">{@html marked(h, f.html)}</div>
+						{:else}
+							<p class="text-gray-600 dark:text-gray-300">{@html safeSnippet(h.snippet)}</p>
+						{/if}
+						<div class="mt-3 flex items-center gap-4 border-t border-gray-200 pt-1 dark:border-gray-600">
+							<button type="button" onclick={() => copyHit(h, key)} class="flex min-h-11 items-center gap-1 text-base text-gray-700 hover:font-bold dark:text-gray-300"><IconCopy class="h-4 w-4" />Salin</button>
+							<button type="button" onclick={() => speakHit(key)} class="flex min-h-11 items-center gap-1 text-base hover:font-bold {speakingKey === key ? 'text-gold-ink dark:text-yellow-400' : 'text-gray-700 dark:text-gray-300'}">
+								{#if speakingKey === key}<IconStop class="h-4 w-4" />Stop{:else}<IconVoice class="h-4 w-4" />Voice{/if}
+							</button>
+						</div>
+					{:else if f?.failed}
+						<div class="text-center" role="alert">
+							<p class="text-sm text-gray-600 dark:text-gray-300">Gagal memuat teks lengkap.</p>
+							<button type="button" onclick={() => fetchFull(h, key)} class="mt-2 min-h-11 rounded-full bg-primary px-5 font-medium text-black hover:bg-primary/90">Coba lagi</button>
+						</div>
+					{:else}
+						<div class="flex justify-center py-4"><IconSpinner class="h-6 w-6 text-primary dark:text-yellow-500" /></div>
+					{/if}
+				</div>
+			{/if}
+
+			<div class="flex items-center gap-1 px-2 pb-2 {open ? 'pt-2' : ''}">
+				<button type="button" onclick={() => shareHit(h)} aria-label="Bagikan {title ?? 'hasil'}" class="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-base {open ? 'text-black hover:bg-black/10' : 'text-gray-700 hover:bg-black/5 dark:text-gray-300 dark:hover:bg-white/10'}">
+					<IconShare class="h-4 w-4" />Bagikan
+				</button>
+				<span class="flex-1"></span>
+				{#if audio}
+					<button type="button" onclick={() => togglePlay(h)} aria-label={playing ? 'Jeda audio' : 'Putar audio'} class="rounded-full p-2.5 hover:bg-black/10 dark:hover:bg-white/10">
+						{#if playing}<IconPause class="h-6 w-6 {open ? 'text-black' : 'text-primary dark:text-yellow-400'}" />{:else}<IconPlay class="h-6 w-6 {open ? 'text-black' : 'text-primary dark:text-yellow-400'}" />{/if}
+					</button>
+				{/if}
+				<a href={hitHref(h, q)} aria-label="Buka {title ?? 'hasil'}" class="rounded-full p-2.5 hover:bg-black/10 dark:hover:bg-white/10">
+					<IconArrow class="h-6 w-6 {open ? 'text-black' : 'text-black dark:text-white'}" />
+				</a>
+			</div>
+		</li>
+{/snippet}
+
+{#snippet ignoredNote()}
+	{#if ignored.length}
+		<p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Tidak ikut dicari karena terlalu umum atau pendek: {ignored.join(', ')}</p>
+	{/if}
+{/snippet}
+
 <div class="border-b border-gray-200 bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-900">
 	<div class="flex flex-wrap items-center gap-2">
 		<div role="group" aria-label="Cari di" class="flex gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
@@ -408,7 +489,7 @@
 		{:else if q.trim()}
 			<div class="px-6 py-12 text-center">
 				<p class="font-medium text-black dark:text-white">Kata terlalu pendek</p>
-				<p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Pencarian butuh kata minimal 3 huruf.</p>
+				<p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{kind === 'audio' ? 'Ketik kata minimal 3 huruf, atau angka.' : 'Pencarian butuh kata minimal 3 huruf.'}</p>
 			</div>
 		{:else}
 			<p class="px-6 py-12 text-center text-gray-500 dark:text-gray-400">{emptyHint}</p>
@@ -424,80 +505,21 @@
 		<div class="flex justify-center py-12"><IconSpinner class="h-8 w-8 text-primary dark:text-yellow-500" /></div>
 	{:else if searched && !items.length}
 		<div class="px-6 py-12 text-center">
-			<p class="font-medium text-black dark:text-white">Tidak ada hasil{q.trim() ? ` untuk "${q.trim()}"` : ''}</p>
+			<p class="font-medium text-black dark:text-white">
+				{partial.length ? 'Tidak ada hasil yang memuat semua kata' : `Tidak ada hasil${q.trim() ? ` untuk "${q.trim()}"` : ''}`}
+			</p>
 			<p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
 				Coba kata lain atau ubah filter{inMode !== 'all' ? ', atau cari di Semua' : ''}{include.length + exclude.length ? ', atau kurangi kata tambahan' : ''}.
 			</p>
+			{@render ignoredNote()}
 		</div>
 	{:else if items.length}
 		<p class="px-4 pt-3 pb-1 text-base text-gray-500 dark:text-gray-400">
 			{total.toLocaleString('id-ID')} hasil{#if loading}<IconSpinner class="ml-2 inline h-4 w-4 align-[-2px]" />{/if}
 		</p>
+		{#if ignored.length}<div class="px-4">{@render ignoredNote()}</div>{/if}
 		<ul class="space-y-4 px-4 pt-2">
-			{#each items as h (hitKey(h))}
-				{@const key = hitKey(h)}
-				{@const title = cardTitle(h)}
-				{@const meta = cardMeta(h)}
-				{@const audio = hitAudio(h)}
-				{@const playing = playingKey === key}
-				{@const open = openKeys.has(key)}
-				{@const f = full[key]}
-				{@const ink = open ? 'text-black' : 'text-black dark:text-white'}
-				{@const sub = open ? 'text-black/80' : 'text-gray-600 dark:text-gray-400'}
-				<li class="overflow-hidden rounded-xl text-lg {open ? 'bg-[#c09637] dark:bg-yellow-600' : 'border border-gray-200 bg-white dark:border-transparent dark:bg-gray-800'}">
-					{#snippet head()}
-						{#if title}<h3 class="font-bold {ink}">{title}</h3>{/if}
-						{#if meta}<p class="mt-1 text-base {sub}">{meta}</p>{/if}
-						{#if h.type === 'audio2' && h.title}<p class="mt-1 {open ? 'text-black' : 'text-black dark:text-gray-300'}">[{h.title}]</p>{/if}
-						{#if !open}
-							<p class="mt-1 line-clamp-3 {title ? 'text-black dark:text-gray-300' : 'font-bold text-black dark:text-white'}">{@html safeSnippet(h.snippet)}</p>
-						{/if}
-					{/snippet}
-					<button type="button" onclick={() => toggleOpen(h)} aria-expanded={open} class="block w-full px-4 pt-4 pb-1 text-left {open ? '' : 'hover:bg-gray-50 dark:hover:bg-gray-700/70'}">
-						{@render head()}
-					</button>
-
-					{#if open}
-						<div class="mx-4 mt-2 rounded-lg bg-white p-4 dark:bg-gray-800">
-							{#if f?.html != null}
-								{#if f.html}
-									<div class="audio2-content leading-[1.55] text-black dark:text-white">{@html marked(f.html)}</div>
-								{:else}
-									<p class="text-gray-600 dark:text-gray-300">{@html safeSnippet(h.snippet)}</p>
-								{/if}
-								<div class="mt-3 flex items-center gap-4 border-t border-gray-200 pt-1 dark:border-gray-600">
-									<button type="button" onclick={() => copyHit(h, key)} class="flex min-h-11 items-center gap-1 text-base text-gray-700 hover:font-bold dark:text-gray-300"><IconCopy class="h-4 w-4" />Salin</button>
-									<button type="button" onclick={() => speakHit(key)} class="flex min-h-11 items-center gap-1 text-base hover:font-bold {speakingKey === key ? 'text-gold-ink dark:text-yellow-400' : 'text-gray-700 dark:text-gray-300'}">
-										{#if speakingKey === key}<IconStop class="h-4 w-4" />Stop{:else}<IconVoice class="h-4 w-4" />Voice{/if}
-									</button>
-								</div>
-							{:else if f?.failed}
-								<div class="text-center" role="alert">
-									<p class="text-sm text-gray-600 dark:text-gray-300">Gagal memuat teks lengkap.</p>
-									<button type="button" onclick={() => fetchFull(h, key)} class="mt-2 min-h-11 rounded-full bg-primary px-5 font-medium text-black hover:bg-primary/90">Coba lagi</button>
-								</div>
-							{:else}
-								<div class="flex justify-center py-4"><IconSpinner class="h-6 w-6 text-primary dark:text-yellow-500" /></div>
-							{/if}
-						</div>
-					{/if}
-
-					<div class="flex items-center gap-1 px-2 pb-2 {open ? 'pt-2' : ''}">
-						<button type="button" onclick={() => shareHit(h)} aria-label="Bagikan {title ?? 'hasil'}" class="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-base {open ? 'text-black hover:bg-black/10' : 'text-gray-700 hover:bg-black/5 dark:text-gray-300 dark:hover:bg-white/10'}">
-							<IconShare class="h-4 w-4" />Bagikan
-						</button>
-						<span class="flex-1"></span>
-						{#if audio}
-							<button type="button" onclick={() => togglePlay(h)} aria-label={playing ? 'Jeda audio' : 'Putar audio'} class="rounded-full p-2.5 hover:bg-black/10 dark:hover:bg-white/10">
-								{#if playing}<IconPause class="h-6 w-6 {open ? 'text-black' : 'text-primary dark:text-yellow-400'}" />{:else}<IconPlay class="h-6 w-6 {open ? 'text-black' : 'text-primary dark:text-yellow-400'}" />{/if}
-							</button>
-						{/if}
-						<a href={hitHref(h, q)} aria-label="Buka {title ?? 'hasil'}" class="rounded-full p-2.5 hover:bg-black/10 dark:hover:bg-white/10">
-							<IconArrow class="h-6 w-6 {open ? 'text-black' : 'text-black dark:text-white'}" />
-						</a>
-					</div>
-				</li>
-			{/each}
+			{#each items as h (hitKey(h))}{@render card(h)}{/each}
 		</ul>
 		{#if moreError}
 			<div class="px-4 py-4 text-center" role="alert">
@@ -511,5 +533,14 @@
 				</button>
 			</div>
 		{/if}
+	{/if}
+	{#if canSearch && !invalid && !error && searched && partial.length}
+		<section class="pb-6" aria-labelledby="partial-title">
+			<h2 id="partial-title" class="px-4 pt-6 text-lg font-bold text-black dark:text-white">Cocok sebagian</h2>
+			<p class="px-4 pb-1 text-base text-gray-500 dark:text-gray-400">Hasil ini hanya memuat sebagian kata yang dicari.</p>
+			<ul class="space-y-4 px-4 pt-2">
+				{#each partial as h (hitKey(h))}{@render card(h, h.missing)}{/each}
+			</ul>
+		</section>
 	{/if}
 </div>

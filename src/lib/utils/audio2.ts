@@ -198,13 +198,15 @@ const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-/** Highlight a keyword inside text nodes only, keeping the CMS markup. */
+/** Highlight a keyword inside text nodes only, keeping the CMS markup. A keyword under 3 characters
+ *  (a number) is marked as a whole word only: `54`, not part of 540. */
 export const highlightHtml = (html: string, keyword: string) => {
   const q = keyword.trim();
   if (!q) return html;
   const container = document.createElement("div");
   container.innerHTML = html;
-  const regex = new RegExp(`(${escapeRegExp(q)})`, "gi");
+  const edge = q.length < 3 ? "\\b" : "";
+  const regex = new RegExp(`(${edge}${escapeRegExp(q)}${edge})`, "gi");
   const walk = (node: Node) => {
     if (node.nodeType === Node.TEXT_NODE) {
       const text = node.textContent || "";
