@@ -7,7 +7,21 @@
 	import IconPlay from '~icons/mdi/play';
 	import { loadYouTubeApi, type YTPlayer } from '#lib/youtube.js';
 
-	let { youtubeId, start = 0, ontime }: { youtubeId: string; start?: number; ontime?: (seconds: number) => void } = $props();
+	let {
+		youtubeId,
+		start = 0,
+		ontime,
+		playing = $bindable(false),
+		controllable = $bindable(true)
+	}: {
+		youtubeId: string;
+		start?: number;
+		ontime?: (seconds: number) => void;
+		/** Read only: the video is playing. */
+		playing?: boolean;
+		/** Read only: `toggle` works (not with the plain embed, which has no API). */
+		controllable?: boolean;
+	} = $props();
 
 	let host = $state<HTMLElement | null>(null);
 	let player: YTPlayer | null = null;
@@ -39,7 +53,9 @@
 						ready = true;
 						if (pending !== null) seek(pending);
 						else player?.playVideo();
-					}
+					},
+					// 1 playing, 3 buffering
+					onStateChange: (e: { data: number }) => (playing = e.data === 1 || e.data === 3)
 				}
 			});
 			timer = setInterval(() => {
@@ -48,6 +64,7 @@
 		} catch {
 			fallbackStart = Math.floor(at);
 			fallback = true;
+			controllable = false;
 		}
 	}
 	let fallbackStart = $state(0);
@@ -56,6 +73,15 @@
 		clearInterval(timer);
 		player?.destroy();
 	});
+
+	/** Play or pause; the first call loads the player. */
+	export function toggle() {
+		if (!active) activate(start);
+		else if (ready && player) {
+			if (playing) player.pauseVideo();
+			else player.playVideo();
+		}
+	}
 
 	export function seek(seconds: number) {
 		if (!active) {
