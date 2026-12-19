@@ -47,6 +47,8 @@ export interface ChapterContents {
 	chapter_id: number;
 	chapter_title: string;
 	video_category_id: number | null;
+	/** A plain YouTube link instead of a video group (11-character id); null when there is a group. Not deployed yet: optional. */
+	youtube_id?: string | null;
 	book_id?: number | null; // not deployed yet: optional
 	book_title?: string | null;
 	contents: BookContent[];
