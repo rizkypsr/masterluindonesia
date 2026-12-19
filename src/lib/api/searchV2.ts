@@ -4,8 +4,8 @@
 //   topics GET /v2/search/topics   Ensiklopedia (topic1), Topik 2, Topik 3
 //   video  GET /v2/search/video    video titles and subtitles
 //   books  GET /v2/search/books    book titles, chapter titles, pages
-// Every word of `q` is required (prefix match), "quoted text" is a phrase, words under 3 letters are
-// ignored. Snippets are escaped text with every match in <mark>.
+// Every word of `q` is required (prefix match; numbers and two-letter words whole), "quoted text" is a
+// phrase, function words (di, ke, yg…) and single letters are ignored. Snippets are escaped text with every match in <mark>.
 import { api } from './client';
 import { topicDetailHref } from './topics';
 import { audio2DetailHref } from '#lib/utils/audio2.js';
@@ -83,19 +83,28 @@ export interface SearchFacets {
 	/** Topics endpoint: hits per topic, ignoring the topic filter. */
 	topics?: (Ref & { count: number })[];
 	years?: { year: number | null; count: number }[];
+	/** Audio: hits per month of the chosen year (empty without one), ignoring the month filter. */
+	months?: { month: number | null; count: number }[];
 	sections?: { id: number | null; title: string; count: number }[];
 	books?: (Ref & { count: number })[];
 }
+
+/** A near miss: some of the words, not all. `missing` are the words it lacks. */
+export type PartialHit = AudioHit & { missing: string[] };
 
 export interface SearchPage {
 	total: number;
 	page: number;
 	per_page: number;
 	items: SearchHit[];
+	/** Audio, page 1, few hits: near misses, not counted in `total`. */
+	partial?: PartialHit[];
+	/** Audio: words of `q` that were not searched. */
+	ignored?: string[];
 	facets?: SearchFacets;
 }
 
-/** Endpoint filters (type, group, topic, category, chapter, year, section, book, episode, video). */
+/** Endpoint filters (type, group, topic, category, chapter, year, month, section, book, episode, video). */
 export type SearchFilters = Record<string, string | number | null | undefined>;
 
 export interface SearchParams {
@@ -117,7 +126,7 @@ const PATH: Record<SearchKind, string> = {
 };
 
 export const SEARCH_PER_PAGE = 20;
-/** Chip words: at most 5 per list, each needs a word of 3+ letters (the API answers 422 otherwise). */
+/** Chip words: at most 5 per list, each needs a searchable word (the API answers 422 otherwise). */
 export const MAX_CHIPS = 5;
 
 export function searchV2(kind: SearchKind, p: SearchParams, signal?: AbortSignal) {
@@ -149,8 +158,27 @@ export const sortOptions = (kind: SearchKind): { value: SearchSort; label: strin
 				{ value: 'order', label: 'Urutan isi' }
 			];
 
-/** True when nothing searchable is left (the server ignores words under 3 letters). */
-export const hasSearchableWord = (s: string) => s.split(/[\s\p{P}]+/u).some((w) => w.length >= 3);
+/** Words the way the server splits them: letters and digits only. */
+export const searchWords = (s: string) => s.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/** Two-letter words the server does not search (IGNORED in masterlu_api/rust/src/features/search/query.rs). */
+const IGNORED = new Set(['di', 'ke', 'ya', 'si', 'ku', 'mu', 'ia', 'oh', 'ah', 'eh', 'yg', 'dg', 'dr', 'tp', 'jd', 'sy', 'kl']);
+const isSearchable = (w: string) => w.length >= 3 || /^\d+$/.test(w) || (/^[a-z0-9]{2}$/i.test(w) && !IGNORED.has(w.toLowerCase()));
+
+/** True when the server searches at least one word of `s` (a chip needs one). */
+export const hasSearchableWord = (s: string) => searchWords(s).some(isSearchable);
+
+/** True when the query can find anything: numbers and two-letter words alone (`54`) only work in audio. */
+export const canSearch = (kind: SearchKind, q: string, include: string[]) =>
+	[q, ...include].some((s) => (kind === 'audio' ? hasSearchableWord(s) : searchWords(s).some((w) => w.length >= 3)));
+
+/** What to mark in the full text of a hit: the typed words, the "Tambah kata" chips, and what the
+ *  server marked in the snippet (synonyms: "tubuh Dharma" for "wujud Dharma"). Longest first. */
+export function markWords(q: string, include: string[], snippet: string): string[] {
+	const marked = [...snippet.matchAll(/<mark>([^<&]+)<\/mark>/g)].map((m) => m[1]);
+	const all = [...searchWords(q).filter(isSearchable), ...include, ...marked].map((w) => w.trim().toLowerCase()).filter(Boolean);
+	return [...new Set(all)].sort((a, b) => b.length - a.length);
+}
 
 /** Escaped server snippet: keep only <mark>, styled. */
 export const safeSnippet = (html: string) =>
