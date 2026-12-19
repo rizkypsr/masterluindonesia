@@ -11,7 +11,7 @@
 	async function load(id: string): Promise<ReaderChapter> {
 		const data = await fetchTopic2Contents(id);
 		chapterTitle = data.chapter_title || chapterTitle || 'Topik';
-		return { pages: data.contents, title: chapterTitle, name: chapterTitle, videoCategoryId: data.video_category_id };
+		return { pages: data.contents, title: chapterTitle, name: chapterTitle, videoCategoryId: data.video_category_id, images: data.images };
 	}
 </script>
 

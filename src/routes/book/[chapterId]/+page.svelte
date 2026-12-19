@@ -26,7 +26,8 @@
 		title: title || name,
 		name,
 		videoCategoryId: c.video_category_id,
-		videoHref: c.youtube_id ? `/book/${c.chapter_id}/video` : null
+		videoHref: c.youtube_id ? `/book/${c.chapter_id}/video` : null,
+		images: c.images
 	});
 	// svelte-ignore state_referenced_locally
 	const initial = data.chapter ? toReader(data.chapter, chapterTitle, bookTitle) : null;

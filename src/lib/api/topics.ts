@@ -1,6 +1,7 @@
 // Ensiklopedia (Topik 1) and the Topik 2 / Topik 3 collections. Same endpoints and JSON as the old
 // Laravel API the Nuxt pages used (old.mpermai.my.id), now served by the Rust API.
 import { api } from './client';
+import type { ChapterImage } from './books';
 
 // ---------------- Topik 1 (Ensiklopedia) ----------------
 export interface Topic {
@@ -144,6 +145,8 @@ export interface CollectionContents<T> {
 	chapter_title: string;
 	video_category_id: number | null;
 	contents: T[];
+	/** Topik 2 only: pictures above the text, in display order. Not deployed yet: optional. */
+	images?: ChapterImage[];
 }
 
 export const collectionLabel: Record<TopicCollection, string> = {

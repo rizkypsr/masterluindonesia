@@ -1,5 +1,6 @@
 <script lang="ts" module>
 	import type { BookmarkDraft } from '#lib/stores/bookmark.svelte.js';
+	import type { ChapterImage } from '#lib/api/books.js';
 
 	/** One page of a chapter: HTML to show, plain text (`content_wa`) to copy / read aloud. */
 	export interface ReaderPage {
@@ -17,6 +18,8 @@
 		videoCategoryId: number | null;
 		/** Page with the chapter's own video above its text, for a chapter linked to a YouTube video instead of a video group. */
 		videoHref?: string | null;
+		/** Pictures shown above the text, on every page of the chapter. */
+		images?: ChapterImage[];
 	}
 
 	// The first reader on a page load is the one being hydrated: it renders every page of the chapter
@@ -34,12 +37,15 @@
 	import { fade } from 'svelte/transition';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import ChapterImages from './ChapterImages.svelte';
 	import FabZoom from '#lib/components/FabZoom.svelte';
 	import { ui } from '#lib/stores/ui.svelte.js';
 	import { bookmarks } from '#lib/stores/bookmark.svelte.js';
 	import { audio2ErrorHint } from '#lib/utils/audio2.js';
 	import { markWords, processHtmlForDisplay, shareOrCopy, stripHtml } from '#lib/utils/bookHtml.js';
 	import { speak, stopSpeech } from '#lib/utils/speech.js';
+	import IconImageText from '~icons/mdi/image-text';
+	import IconText from '~icons/mdi/text-long';
 	import IconBack from '~icons/mdi/arrow-left';
 	import IconNext from '~icons/mdi/arrow-right';
 	import IconDots from '~icons/mdi/dots-vertical';
@@ -211,13 +217,42 @@
 		}
 	}
 
-	// Swipe left / right between pages (not in search mode).
+	// Pictures above the text, or only the text: the reader's choice, the same for every chapter.
+	const IMAGES_KEY = 'readerImages';
+	const IMAGE_VIEWS = [
+		{ shown: true, label: 'Gambar + teks', icon: IconImageText },
+		{ shown: false, label: 'Teks saja', icon: IconText }
+	];
+	// null until the saved choice is known: prerendered pages keep the space but load no picture.
+	let imagesShown = $state<boolean | null>(null);
+	onMount(() => {
+		try {
+			imagesShown = localStorage.getItem(IMAGES_KEY) !== 'hidden';
+		} catch {
+			imagesShown = true;
+		}
+	});
+	function showImages(shown: boolean) {
+		imagesShown = shown;
+		// The pictures are at the top: without this, a tap halfway down the text seems to do nothing.
+		if (shown) contentEl?.scrollTo({ top: 0 });
+		try {
+			localStorage.setItem(IMAGES_KEY, shown ? 'shown' : 'hidden');
+		} catch {
+			// Storage blocked: the choice lasts until the page is closed.
+		}
+	}
+	// Pictures that cannot load are left out, as if the chapter did not have them.
+	let failedImages = $state<string[]>([]);
+	const images = $derived((chapter?.images ?? []).filter((i) => !failedImages.includes(i.url)));
+
+	// Swipe left / right between pages (not in search mode, nor on the pictures).
 	let sx = 0;
 	let sy = 0;
 	let swiping = false;
 	function touchStart(e: TouchEvent) {
 		const t = e.touches[0];
-		if (searchMode || !t) return;
+		if (searchMode || !t || (e.target as Element).closest('[data-carousel]')) return;
 		sx = t.clientX;
 		sy = t.clientY;
 		swiping = true;
@@ -362,6 +397,25 @@
 				</button>
 				<h1 class="min-w-0 flex-1 truncate text-lg font-semibold text-black dark:text-white">{chapter?.title || name}</h1>
 			</div>
+			{#if images.length > 0}
+				<!-- Icons as large as the menu dots; `before` keeps the tap area 44px high, like the menu button. -->
+				<div class="flex h-9 shrink-0 rounded-[10px] bg-gray-100 p-[3px] dark:bg-gray-800" role="group" aria-label="Tampilan gambar">
+					{#each IMAGE_VIEWS as v (v.shown)}
+						{@const active = (imagesShown ?? true) === v.shown}
+						<button
+							aria-label={v.label}
+							title={v.label}
+							aria-pressed={active}
+							onclick={() => showImages(v.shown)}
+							class="relative flex w-10 items-center justify-center rounded-lg transition-colors before:absolute before:-inset-y-[7px] before:inset-x-0 {active
+								? 'bg-primary text-black dark:bg-yellow-500'
+								: 'text-gray-500 dark:text-gray-400'}"
+						>
+							<v.icon class="h-6 w-6" />
+						</button>
+					{/each}
+				</div>
+			{/if}
 			{@render menu()}
 		</header>
 	{:else}
@@ -399,6 +453,9 @@
 		</div>
 	{:else}
 		<div bind:this={contentEl} role="region" aria-label="Isi halaman" class="flex-1 overflow-y-auto px-4 py-6" ontouchstart={touchStart} ontouchend={touchEnd}>
+			{#if images.length > 0 && imagesShown !== false}
+				<ChapterImages {images} title={chapter?.title || name} ready={imagesShown !== null} onfail={(url) => (failedImages = [...failedImages, url])} />
+			{/if}
 			{#if allPages && contents.length > 1}
 				{#each contents as c, i (i)}
 					{#if i > 0}<p class="mt-8 mb-2 text-sm text-gray-500 dark:text-gray-400">Halaman {c.page}</p>{/if}
