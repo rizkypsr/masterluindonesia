@@ -242,9 +242,7 @@
 			// Storage blocked: the choice lasts until the page is closed.
 		}
 	}
-	// Pictures that cannot load are left out, as if the chapter did not have them.
-	let failedImages = $state<string[]>([]);
-	const images = $derived((chapter?.images ?? []).filter((i) => !failedImages.includes(i.url)));
+	const images = $derived(chapter?.images ?? []);
 
 	// Swipe left / right between pages (not in search mode, nor on the pictures).
 	let sx = 0;
@@ -454,7 +452,7 @@
 	{:else}
 		<div bind:this={contentEl} role="region" aria-label="Isi halaman" class="flex-1 overflow-y-auto px-4 py-6" ontouchstart={touchStart} ontouchend={touchEnd}>
 			{#if images.length > 0 && imagesShown !== false}
-				<ChapterImages {images} title={chapter?.title || name} ready={imagesShown !== null} onfail={(url) => (failedImages = [...failedImages, url])} />
+				<ChapterImages {images} title={chapter?.title || name} ready={imagesShown !== null} />
 			{/if}
 			{#if allPages && contents.length > 1}
 				{#each contents as c, i (i)}
