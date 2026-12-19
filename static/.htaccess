@@ -46,6 +46,10 @@ DirectorySlash Off
   RewriteCond %{REQUEST_URI} !^/\.well-known/
   RewriteRule ^(.+)/$ https://masterluindonesia.com/$1 [R=301,L]
 
+  # The video of a book chapter (/book/1498/video) is client-only, below a prerendered page. Without this
+  # the next rule takes it for book/1498.html plus a path and loops (500).
+  RewriteRule ^book/[^/]+/video$ /200.html [L]
+
   # Prerendered pages are written as `<path>.html` (e.g. /audio2/1735 → audio2/1735.html): serve them
   # before the SPA fallback, so crawlers get the full HTML.
   RewriteCond %{REQUEST_FILENAME} !-f

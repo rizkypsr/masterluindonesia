@@ -15,6 +15,8 @@
 		/** What the chapter belongs to (book title, or the chapter again): share, bookmark and video titles. */
 		name: string;
 		videoCategoryId: number | null;
+		/** Page with the chapter's own video above its text, for a chapter linked to a YouTube video instead of a video group. */
+		videoHref?: string | null;
 	}
 
 	// The first reader on a page load is the one being hydrated: it renders every page of the chapter
@@ -110,7 +112,7 @@
 	const lastPage = $derived(contents[contents.length - 1]?.page || total);
 	const name = $derived(chapter?.name ?? '');
 	const isBookmarked = $derived(!!name && bookmarks.isBookmarked(bookmarkType, name));
-	const videoEnabled = $derived(!loading && chapter?.videoCategoryId != null);
+	const videoEnabled = $derived(!loading && (chapter?.videoCategoryId != null || !!chapter?.videoHref));
 
 	const html = $derived.by(() => {
 		if (!current) return '';
@@ -315,6 +317,8 @@
 	function openVideo() {
 		const id = chapter?.videoCategoryId;
 		if (id) goto(`/video/play/${id}?title=${encodeURIComponent(name || 'Video')}`);
+		// That page shows the chapter's text too: open it at the page being read.
+		else if (chapter?.videoHref) goto(index > 0 && current ? `${chapter.videoHref}?page=${current.page}` : chapter.videoHref);
 	}
 </script>
 
